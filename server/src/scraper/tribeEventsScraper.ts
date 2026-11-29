@@ -34,11 +34,14 @@ export async function scrapeTribeEvents(rawUrl: string): Promise<ScrapeResult> {
     const data = await response.json();
     const rawEvents: any[] = data.events || [];
 
-    const items: ParsedItem[] = rawEvents.map((e: any) => {
+    const items: ParsedItem[] = rawEvents
+      .filter((e: any) => !/\bmorning minyan\b/i.test(String(e.title || '')))
+      .map((e: any) => {
       const title = e.title
-        ?.replace(/&#8217;/g, "'")
-        ?.replace(/&#038;/g, '&')
-        ?.replace(/&amp;/g, '&')
+        ?.replace(/&#8211;|&ndash;/g, '–')
+        ?.replace(/&#8217;|&#039;/g, "'")
+        ?.replace(/&#038;|&amp;/g, '&')
+        ?.replace(/&quot;/g, '"')
         ?.trim() || 'Community Event';
 
       const cleanDesc = e.description

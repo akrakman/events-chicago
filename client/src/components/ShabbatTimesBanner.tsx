@@ -40,7 +40,7 @@ export const ShabbatTimesBanner: React.FC<ShabbatTimesBannerProps> = ({
             <div className="flex items-center gap-1.5 text-slate-800">
               <span className="text-slate-500 font-medium">Candle Lighting ({info?.fridayDateStr || 'Fri'}):</span>
               <strong className="text-amber-900 font-extrabold text-sm">
-                {info?.candleLightingStr || '5:32 PM'}
+                {info?.candleLightingStr || 'Loading...'}
               </strong>
             </div>
 
@@ -49,7 +49,7 @@ export const ShabbatTimesBanner: React.FC<ShabbatTimesBannerProps> = ({
             <div className="flex items-center gap-1.5 text-slate-800">
               <span className="text-slate-500 font-medium">Havdalah ({info?.saturdayDateStr || 'Sat'}):</span>
               <strong className="text-indigo-900 font-extrabold text-sm">
-                {info?.havdalahStr || '6:34 PM'}
+                {info?.havdalahStr || 'Loading...'}
               </strong>
             </div>
           </div>

@@ -20,6 +20,8 @@ export async function fetchUpcomingEvents(params?: {
   organization?: string;
   neighborhood?: string;
   category?: string;
+  excludeOrgs?: string[];
+  excludeSites?: string[];
 }): Promise<{
   events: CommunityEvent[];
   total: number;
@@ -34,6 +36,12 @@ export async function fetchUpcomingEvents(params?: {
   if (params?.organization && params.organization !== 'ALL') query.set('organization', params.organization);
   if (params?.neighborhood && params.neighborhood !== 'ALL') query.set('neighborhood', params.neighborhood);
   if (params?.category && params.category !== 'ALL') query.set('category', params.category);
+  if (params?.excludeOrgs && params.excludeOrgs.length > 0) {
+    query.set('excludeOrgs', params.excludeOrgs.join(','));
+  }
+  if (params?.excludeSites && params.excludeSites.length > 0) {
+    query.set('excludeSites', params.excludeSites.join(','));
+  }
 
   // Request /api/community-feed to prevent ad-blockers and privacy shields from blocking /api/events/*
   let res: Response;

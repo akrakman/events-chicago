@@ -8,6 +8,7 @@ import { CalendarSubscribeModal } from './components/CalendarSubscribeModal';
 import { EventDetailModal } from './components/EventDetailModal';
 import { ShabbatTimesBanner } from './components/ShabbatTimesBanner';
 import { NeighborhoodGuide } from './components/NeighborhoodGuide';
+import { MonthlyCalendar } from './components/MonthlyCalendar';
 import { MyPlanDrawer } from './components/MyPlanDrawer';
 import { SuggestEventModal } from './components/SuggestEventModal';
 import {
@@ -20,17 +21,20 @@ import {
   AvailableFilters,
 } from './api';
 import { CommunityEvent, MonitoredSource, SyncStatus } from './types';
-import { RefreshCw, Inbox, AlertCircle, Compass, LayoutList, PlusCircle } from 'lucide-react';
+import { RefreshCw, Inbox, AlertCircle } from 'lucide-react';
 
 const SAVED_STORAGE_KEY = 'jewish_events_saved_ids';
+const EXCLUDED_ORGS_STORAGE_KEY = 'jewish_events_excluded_orgs';
+const EXCLUDED_SITES_STORAGE_KEY = 'jewish_events_excluded_sites';
 
 export const App: React.FC = () => {
   const [events, setEvents] = useState<CommunityEvent[]>([]);
+  const [allUpcomingEvents, setAllUpcomingEvents] = useState<CommunityEvent[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [sources, setSources] = useState<MonitoredSource[]>([]);
   const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
 
-  // View Mode: 'list' | 'neighborhoods'
+  // View Mode: 'list' | 'calendar' | 'neighborhoods'
   const [viewMode, setViewMode] = useState<ViewMode>('list');
 
   // Filters
@@ -40,6 +44,24 @@ export const App: React.FC = () => {
   const [selectedOrganization, setSelectedOrganization] = useState<string>('ALL');
   const [selectedNeighborhood, setSelectedNeighborhood] = useState<string>('ALL');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+
+  // Excluded organizations & website domains (persisted in localStorage)
+  const [excludedOrgs, setExcludedOrgs] = useState<string[]>(() => {
+    try {
+      const stored = localStorage.getItem(EXCLUDED_ORGS_STORAGE_KEY);
+      return stored ? JSON.parse(stored) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [excludedSites, setExcludedSites] = useState<string[]>(() => {
+    try {
+      const stored = localStorage.getItem(EXCLUDED_SITES_STORAGE_KEY);
+      return stored ? JSON.parse(stored) : [];
+    } catch {
+      return [];
+    }
+  });
 
   // Available filter options returned by backend
   const [availableFilters, setAvailableFilters] = useState<AvailableFilters>({
@@ -86,6 +108,61 @@ export const App: React.FC = () => {
     } catch {}
   };
 
+  const addExcludedOrg = (org: string) => {
+    const clean = org.trim();
+    if (!clean) return;
+    setExcludedOrgs((prev) => {
+      if (prev.some((x) => x.toLowerCase() === clean.toLowerCase())) return prev;
+      const next = [...prev, clean];
+      try {
+        localStorage.setItem(EXCLUDED_ORGS_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const removeExcludedOrg = (org: string) => {
+    setExcludedOrgs((prev) => {
+      const next = prev.filter((x) => x !== org);
+      try {
+        localStorage.setItem(EXCLUDED_ORGS_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const addExcludedSite = (site: string) => {
+    const clean = site.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+    if (!clean) return;
+    setExcludedSites((prev) => {
+      if (prev.includes(clean)) return prev;
+      const next = [...prev, clean];
+      try {
+        localStorage.setItem(EXCLUDED_SITES_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const removeExcludedSite = (site: string) => {
+    setExcludedSites((prev) => {
+      const next = prev.filter((x) => x !== site);
+      try {
+        localStorage.setItem(EXCLUDED_SITES_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const clearExclusions = () => {
+    setExcludedOrgs([]);
+    setExcludedSites([]);
+    try {
+      localStorage.removeItem(EXCLUDED_ORGS_STORAGE_KEY);
+      localStorage.removeItem(EXCLUDED_SITES_STORAGE_KEY);
+    } catch {}
+  };
+
   const handleClearFilters = () => {
     setFilter('upcoming');
     setSearch('');
@@ -105,6 +182,35 @@ export const App: React.FC = () => {
     }
   };
 
+  // Client-side helper to apply exclusions consistently everywhere
+  const applyExclusions = useCallback(
+    (list: CommunityEvent[]) => {
+      if (excludedOrgs.length === 0 && excludedSites.length === 0) return list;
+      const exOrgsLower = excludedOrgs.map((o) => o.toLowerCase());
+      const exSitesLower = excludedSites.map((s) => s.toLowerCase());
+      return list.filter((e) => {
+        if (exOrgsLower.length > 0) {
+          const org = (e.organization || '').toLowerCase();
+          const grp = (e.orgGroup || '').toLowerCase();
+          const host = (e.hostName || '').toLowerCase();
+          const src = (e.sourceName || '').toLowerCase();
+          if (exOrgsLower.some((ex) => org === ex || grp === ex || host === ex || src === ex || org.includes(ex))) {
+            return false;
+          }
+        }
+        if (exSitesLower.length > 0) {
+          const u = (e.url || '').toLowerCase();
+          const su = (e.sourceUrl || '').toLowerCase();
+          if (exSitesLower.some((ex) => u.includes(ex) || su.includes(ex))) {
+            return false;
+          }
+        }
+        return true;
+      });
+    },
+    [excludedOrgs, excludedSites]
+  );
+
   // Load events from backend
   const loadEvents = useCallback(async () => {
     try {
@@ -118,16 +224,30 @@ export const App: React.FC = () => {
         organization: selectedOrganization !== 'ALL' ? selectedOrganization : undefined,
         neighborhood: selectedNeighborhood !== 'ALL' ? selectedNeighborhood : undefined,
         category: selectedCategory !== 'ALL' ? selectedCategory : undefined,
+        excludeOrgs: excludedOrgs.length > 0 ? excludedOrgs : undefined,
+        excludeSites: excludedSites.length > 0 ? excludedSites : undefined,
       });
 
-      let processedEvents = data.events;
+      let processedEvents = applyExclusions(data.events);
 
       if (filter === 'saved') {
         processedEvents = processedEvents.filter((e) => savedIds.includes(e.id));
       }
 
       setEvents(processedEvents);
-      setTotalCount(data.total);
+      setTotalCount(processedEvents.length);
+
+      // Preserve a full upcoming baseline for Neighborhoods Guide & My Plan drawer
+      if (
+        filter === 'upcoming' &&
+        !search &&
+        selectedPlatform === 'ALL' &&
+        selectedOrganization === 'ALL' &&
+        selectedNeighborhood === 'ALL' &&
+        selectedCategory === 'ALL'
+      ) {
+        setAllUpcomingEvents(processedEvents);
+      }
 
       if (data.availableFilters) {
         setAvailableFilters(data.availableFilters);
@@ -143,7 +263,18 @@ export const App: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [filter, search, selectedPlatform, selectedOrganization, selectedNeighborhood, selectedCategory, savedIds]);
+  }, [
+    filter,
+    search,
+    selectedPlatform,
+    selectedOrganization,
+    selectedNeighborhood,
+    selectedCategory,
+    excludedOrgs,
+    excludedSites,
+    applyExclusions,
+    savedIds,
+  ]);
 
   // Load sources & sync status
   const loadMetadata = useCallback(async () => {
@@ -281,7 +412,7 @@ export const App: React.FC = () => {
                 Jewish Events
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 max-w-2xl leading-relaxed">
-                Aggregated directly from 28 Chicago Jewish community websites — including Moishe Houses, Moishe Pods, Silverstein Base, Mishkan Chicago, Chabad, JUF YLD, JCUA, and local synagogues.
+                Aggregated directly from 30+ Chicago Jewish community websites — including Moishe Houses, Moishe Pods, Silverstein Base, Mishkan Chicago, Chabad, JUF YLD, JCUA, ASBI, Shir Hadash, and local synagogues.
                 Sync directly to your phone calendar or bookmark events to build your weekend plan.
               </p>
             </div>
@@ -309,7 +440,7 @@ export const App: React.FC = () => {
           shabbatCount={shabbatEventsCount}
         />
 
-        {/* Filter Controls (Tabs, Search, Organization, Neighborhood, Category, View Mode) */}
+        {/* Filter Controls (Tabs, Search, Organization, Neighborhood, Exclusions, View Mode) */}
         <EventFilters
           filter={filter}
           onFilterChange={setFilter}
@@ -329,22 +460,39 @@ export const App: React.FC = () => {
           neighborhoods={availableFilters.neighborhoods}
           selectedCategory={selectedCategory}
           onCategoryChange={setSelectedCategory}
-          categories={availableFilters.categories}
+          excludedOrgs={excludedOrgs}
+          excludedSites={excludedSites}
+          onAddExcludedOrg={addExcludedOrg}
+          onRemoveExcludedOrg={removeExcludedOrg}
+          onAddExcludedSite={addExcludedSite}
+          onRemoveExcludedSite={removeExcludedSite}
+          onClearExclusions={clearExclusions}
           savedCount={savedIds.length}
           total={totalCount}
           onClearFilters={handleClearFilters}
         />
 
-        {/* Main Content Area: Either Neighborhood Guide View OR Event Cards Feed */}
+        {/* Main Content Area: Neighborhood Guide OR Monthly Calendar OR Event Cards Feed */}
         {viewMode === 'neighborhoods' ? (
           <NeighborhoodGuide
-            events={events}
+            events={allUpcomingEvents.length > 0 && selectedNeighborhood !== 'ALL' ? applyExclusions(allUpcomingEvents) : events}
             selectedNeighborhood={selectedNeighborhood}
             onSelectNeighborhood={(hood) => {
               setSelectedNeighborhood(hood);
               if (hood !== 'ALL') setViewMode('list');
             }}
           />
+        ) : viewMode === 'calendar' ? (
+          isLoading ? (
+            <div className="h-96 bg-slate-200/50 border border-slate-200/80 rounded-2xl animate-pulse" />
+          ) : (
+            <MonthlyCalendar
+              events={events}
+              savedIds={savedIds}
+              onToggleBookmark={toggleBookmark}
+              onViewDetails={(e) => setViewingEvent(e)}
+            />
+          )
         ) : isLoading ? (
           <div className="space-y-3">
             {[1, 2, 3].map((n) => (
@@ -399,6 +547,8 @@ export const App: React.FC = () => {
                 onToggleBookmark={toggleBookmark}
                 onShare={(e) => setSharingEvent(e)}
                 onViewDetails={(e) => setViewingEvent(e)}
+                onExcludeOrg={addExcludedOrg}
+                onExcludeSite={addExcludedSite}
               />
             ))}
           </div>

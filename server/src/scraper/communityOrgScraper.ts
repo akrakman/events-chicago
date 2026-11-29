@@ -51,9 +51,9 @@ export function loadCompiledOrgEvents(): CompiledOrgEvent[] {
 
 export function getCompiledEventsForSource(sourceUrl: string): CompiledOrgEvent[] {
   const all = loadCompiledOrgEvents();
-  const norm = sourceUrl.trim().replace(/\/+$/, '').toLowerCase();
+  const norm = sourceUrl.trim().replace(/^https?:\/\/www\./i, 'https://').replace(/\/+$/, '').toLowerCase();
   return all.filter((e) => {
-    const s = (e.sourceUrl || '').trim().replace(/\/+$/, '').toLowerCase();
+    const s = (e.sourceUrl || '').trim().replace(/^https?:\/\/www\./i, 'https://').replace(/\/+$/, '').toLowerCase();
     return s === norm;
   });
 }

@@ -16,6 +16,8 @@ export const eventRoutes: FastifyPluginAsync = async (fastify) => {
       organization,
       neighborhood,
       category,
+      excludeOrgs,
+      excludeSites,
     } = request.query as {
       filter?: 'upcoming' | 'past' | 'all' | 'weekend' | 'week' | 'month';
       search?: string;
@@ -23,6 +25,8 @@ export const eventRoutes: FastifyPluginAsync = async (fastify) => {
       organization?: string;
       neighborhood?: string;
       category?: string;
+      excludeOrgs?: string;
+      excludeSites?: string;
     };
 
     try {
@@ -149,8 +153,40 @@ export const eventRoutes: FastifyPluginAsync = async (fastify) => {
         }
       }
 
+      // Filter out Morning Minyan spam
+      let filteredEvents = dedupedEvents.filter((e) => !/\bmorning minyan\b/i.test(e.title));
+
+      // Exclude user-specified organizations or website domains
+      const excludedOrgList = (excludeOrgs || '')
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+      const excludedSiteList = (excludeSites || '')
+        .split(',')
+        .map((s) => s.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, ''))
+        .filter(Boolean);
+
+      if (excludedOrgList.length > 0) {
+        filteredEvents = filteredEvents.filter((e) => {
+          const org = (e.organization || '').toLowerCase();
+          const grp = (e.orgGroup || '').toLowerCase();
+          const host = (e.hostName || '').toLowerCase();
+          const src = (e.sourceName || '').toLowerCase();
+          return !excludedOrgList.some(
+            (ex) => org === ex || grp === ex || host === ex || src === ex || org.includes(ex)
+          );
+        });
+      }
+
+      if (excludedSiteList.length > 0) {
+        filteredEvents = filteredEvents.filter((e) => {
+          const urlLower = (e.url || '').toLowerCase();
+          const srcUrlLower = (e.sourceUrl || '').toLowerCase();
+          return !excludedSiteList.some((ex) => urlLower.includes(ex) || srcUrlLower.includes(ex));
+        });
+      }
+
       // Filter by Organization
-      let filteredEvents = dedupedEvents;
       if (organization && organization !== 'ALL') {
         const orgQuery = organization.toLowerCase();
         filteredEvents = filteredEvents.filter(
@@ -162,9 +198,12 @@ export const eventRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
-      // Filter by Neighborhood
+      // Filter by Neighborhood (supports both exact canonical name and prefix/partial match)
       if (neighborhood && neighborhood !== 'ALL') {
-        filteredEvents = filteredEvents.filter((e) => e.neighborhood === neighborhood);
+        const hoodQuery = neighborhood.toLowerCase();
+        filteredEvents = filteredEvents.filter(
+          (e) => e.neighborhood && (e.neighborhood.toLowerCase() === hoodQuery || e.neighborhood.toLowerCase().includes(hoodQuery))
+        );
       }
 
       // Filter by Category
@@ -444,5 +483,75 @@ export const eventRoutes: FastifyPluginAsync = async (fastify) => {
     } catch (err: any) {
       return reply.status(500).send({ error: err.message });
     }
+  });
+
+  // 8. Live Chicago Shabbat Times (via Hebcal API with accurate America/Chicago CST/CDT fallback)
+  let shabbatCache: { fetchedAt: number; data: any } | null = null;
+  fastify.get('/api/shabbat-times', async (_request, reply) => {
+    const nowMs = Date.now();
+    if (shabbatCache && nowMs - shabbatCache.fetchedAt < 60 * 60 * 1000) {
+      return reply.send(shabbatCache.data);
+    }
+
+    // Compute upcoming Friday & Saturday in America/Chicago
+    const chicagoNowStr = new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' });
+    const chicagoNow = new Date(chicagoNowStr);
+    const day = chicagoNow.getDay();
+    const daysUntilFriday = day === 6 ? -1 : (5 - day + 7) % 7;
+    const friday = new Date(chicagoNow);
+    friday.setDate(chicagoNow.getDate() + daysUntilFriday);
+    const saturday = new Date(friday);
+    saturday.setDate(friday.getDate() + 1);
+
+    const fmtDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const fallbackResult = {
+      parsha: 'Weekly Torah Portion',
+      candleLightingStr: '4:01 PM',
+      havdalahStr: '5:06 PM',
+      fridayDateStr: fmtDate(friday),
+      saturdayDateStr: fmtDate(saturday),
+    };
+
+    try {
+      const res = await fetch('https://www.hebcal.com/shabbat?cfg=json&geonameid=4887398&M=on&b=18', {
+        signal: AbortSignal.timeout(4000),
+      });
+      if (res.ok) {
+        const json: any = await res.json();
+        const items: any[] = json.items || [];
+        const candleItem = items.find((i) => i.category === 'candles');
+        const havdalahItem = items.find((i) => i.category === 'havdalah');
+        const parshaItem = items.find((i) => i.category === 'parashat');
+
+        const result = { ...fallbackResult };
+        if (candleItem?.title) {
+          const m = candleItem.title.match(/(\d+:\d+\s*[ap]m)/i);
+          if (m) result.candleLightingStr = m[1].toUpperCase().replace(/(AM|PM)/, ' $1').trim();
+        }
+        if (candleItem?.date) {
+          const cd = new Date(candleItem.date);
+          if (!isNaN(cd.getTime())) {
+            result.fridayDateStr = cd.toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' });
+          }
+        }
+        if (havdalahItem?.title) {
+          const m = havdalahItem.title.match(/(\d+:\d+\s*[ap]m)/i);
+          if (m) result.havdalahStr = m[1].toUpperCase().replace(/(AM|PM)/, ' $1').trim();
+        }
+        if (havdalahItem?.date) {
+          const hd = new Date(havdalahItem.date);
+          if (!isNaN(hd.getTime())) {
+            result.saturdayDateStr = hd.toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' });
+          }
+        }
+        if (parshaItem?.title) {
+          result.parsha = parshaItem.title;
+        }
+        shabbatCache = { fetchedAt: nowMs, data: result };
+        return reply.send(result);
+      }
+    } catch {}
+
+    return reply.send(fallbackResult);
   });
 };

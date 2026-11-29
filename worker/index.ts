@@ -81,6 +81,10 @@ const DEFAULT_SOURCES: MonitoredSource[] = [
   { id: '28', name: 'Chicago Jewish Arts, Culture & Adult Learning', platform: 'COMMUNITY', url: 'https://israelifilmchi.org/', isActive: true, lastPolledAt: new Date().toISOString(), lastStatus: 'SUCCESS', errorMessage: null, createdAt: '2026-10-07T00:00:00.000Z', updatedAt: new Date().toISOString() },
   { id: '29', name: 'Election Day Darts Party (Lakeview)', platform: 'PARTIFUL', url: 'https://partiful.com/e/X10cAbrAJMBGdgbiXFO7', isActive: true, lastPolledAt: new Date().toISOString(), lastStatus: 'SUCCESS', errorMessage: null, createdAt: '2026-10-29T00:00:00.000Z', updatedAt: new Date().toISOString() },
   { id: '30', name: 'Star of David 5k 2026 (Nice Jewish Runners)', platform: 'HEYLO', url: 'https://heylo.com/invite/kgJUleLm', isActive: true, lastPolledAt: new Date().toISOString(), lastStatus: 'SUCCESS', errorMessage: null, createdAt: '2026-10-29T00:00:00.000Z', updatedAt: new Date().toISOString() },
+  { id: '31', name: "Anshe Sholom B'nai Israel (ASBI)", platform: 'SYNAGOGUE', url: 'https://www.asbi.org/calendar', isActive: true, lastPolledAt: new Date().toISOString(), lastStatus: 'SUCCESS', errorMessage: null, createdAt: '2026-11-29T00:00:00.000Z', updatedAt: new Date().toISOString() },
+  { id: '32', name: 'Shir Hadash Reconstructionist Synagogue', platform: 'SYNAGOGUE', url: 'https://www.shirhadash.org/calendar', isActive: true, lastPolledAt: new Date().toISOString(), lastStatus: 'SUCCESS', errorMessage: null, createdAt: '2026-11-29T00:00:00.000Z', updatedAt: new Date().toISOString() },
+  { id: '33', name: 'Kol Hadash Humanistic Congregation', platform: 'SYNAGOGUE', url: 'https://www.kolhadash.com/calendar', isActive: true, lastPolledAt: new Date().toISOString(), lastStatus: 'SUCCESS', errorMessage: null, createdAt: '2026-11-29T00:00:00.000Z', updatedAt: new Date().toISOString() },
+  { id: '34', name: 'Am Shalom & Temple Sholom Chicago', platform: 'SYNAGOGUE', url: 'https://www.amshalom.com/calendar', isActive: true, lastPolledAt: new Date().toISOString(), lastStatus: 'SUCCESS', errorMessage: null, createdAt: '2026-11-29T00:00:00.000Z', updatedAt: new Date().toISOString() },
 ];
 
 // In-Memory store for Cloudflare Worker isolate
@@ -132,16 +136,29 @@ async function scrapeMishkan(url: string, sourceName: string): Promise<Community
     const data: any = await res.json();
     const rawEvents = data.events || [];
 
-    return rawEvents.map((e: any) => {
+    return rawEvents
+      .filter((e: any) => !/\bmorning minyan\b/i.test(String(e.title || '')))
+      .map((e: any) => {
       const cleanTitle = (e.title || 'Mishkan Event')
-        .replace(/&#8211;/g, '-')
-        .replace(/&#8217;/g, "'")
-        .replace(/&amp;/g, '&')
+        .replace(/&#8211;|&ndash;/g, '–')
+        .replace(/&#8217;|&#039;/g, "'")
+        .replace(/&#038;|&amp;/g, '&')
         .replace(/&quot;/g, '"');
 
       const desc = e.description ? e.description.replace(/<[^>]+>/g, '').trim() : null;
       const loc = e.venue?.venue ? `${e.venue.venue}, ${e.venue.city || 'Chicago'}` : null;
       const meta = classifyEvent(cleanTitle, desc, loc, 'Mishkan Chicago', sourceName);
+
+      const startIso = e.utc_start_date
+        ? `${e.utc_start_date.replace(' ', 'T')}Z`
+        : e.start_date
+        ? new Date(`${e.start_date.replace(' ', 'T')}-06:00`).toISOString()
+        : null;
+      const endIso = e.utc_end_date
+        ? `${e.utc_end_date.replace(' ', 'T')}Z`
+        : e.end_date
+        ? new Date(`${e.end_date.replace(' ', 'T')}-06:00`).toISOString()
+        : null;
 
       return {
         id: `mishkan_${e.id}`,
@@ -151,9 +168,9 @@ async function scrapeMishkan(url: string, sourceName: string): Promise<Community
         platform: 'MISHKAN',
         description: desc,
         imageUrl: e.image?.url || null,
-        eventDate: e.start_date ? new Date(e.start_date.replace(' ', 'T') + 'Z').toISOString() : null,
+        eventDate: startIso,
         eventDateStr: e.start_date || null,
-        eventEndDate: e.end_date ? new Date(e.end_date.replace(' ', 'T') + 'Z').toISOString() : null,
+        eventEndDate: endIso,
         location: loc,
         hostName: 'Mishkan Chicago',
         rsvpCount: null,
@@ -975,6 +992,14 @@ export default {
       const organization = url.searchParams.get('organization') || '';
       const neighborhood = url.searchParams.get('neighborhood') || '';
       const category = url.searchParams.get('category') || '';
+      const excludeOrgs = (url.searchParams.get('excludeOrgs') || '')
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+      const excludeSites = (url.searchParams.get('excludeSites') || '')
+        .split(',')
+        .map((s) => s.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, ''))
+        .filter(Boolean);
 
       // Get Chicago date/time for accurate community timezone filtering
       const chicagoStr = new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' });
@@ -982,6 +1007,26 @@ export default {
       const startOfToday = new Date(chicagoNow.getFullYear(), chicagoNow.getMonth(), chicagoNow.getDate(), 0, 0, 0);
 
       let filtered = stateEvents.filter((e) => {
+        if (/\bmorning minyan\b/i.test(e.title || '')) return false;
+
+        // Excluded organizations & sites
+        if (excludeOrgs.length > 0) {
+          const org = (e.organization || '').toLowerCase();
+          const grp = (e.orgGroup || '').toLowerCase();
+          const host = (e.hostName || '').toLowerCase();
+          const src = (e.sourceName || '').toLowerCase();
+          if (excludeOrgs.some((ex) => org === ex || grp === ex || host === ex || src === ex || org.includes(ex))) {
+            return false;
+          }
+        }
+        if (excludeSites.length > 0) {
+          const u = (e.url || '').toLowerCase();
+          const su = (e.sourceUrl || '').toLowerCase();
+          if (excludeSites.some((ex) => u.includes(ex) || su.includes(ex))) {
+            return false;
+          }
+        }
+
         // Date filters
         if (filter === 'upcoming') {
           if (!e.eventDate) return false;
@@ -1018,12 +1063,20 @@ export default {
 
         // Organization filter
         if (organization && organization !== 'ALL') {
-          if (e.organization !== organization) return false;
+          const orgQ = organization.toLowerCase();
+          const matchesOrg =
+            (e.organization || '').toLowerCase() === orgQ ||
+            (e.orgGroup || '').toLowerCase() === orgQ ||
+            (e.organization || '').toLowerCase().includes(orgQ) ||
+            (e.hostName || '').toLowerCase().includes(orgQ);
+          if (!matchesOrg) return false;
         }
 
         // Neighborhood filter
         if (neighborhood && neighborhood !== 'ALL') {
-          if (e.neighborhood !== neighborhood) return false;
+          const hoodQ = neighborhood.toLowerCase();
+          const eHood = (e.neighborhood || '').toLowerCase();
+          if (!eHood || (eHood !== hoodQ && !eHood.includes(hoodQ))) return false;
         }
 
         // Category filter
@@ -1142,6 +1195,69 @@ export default {
           headers,
         });
       }
+    }
+
+    // 7B. Live Chicago Shabbat Times (/api/shabbat-times)
+    if (url.pathname === '/api/shabbat-times' && (request.method === 'GET' || request.method === 'HEAD')) {
+      if (request.method === 'HEAD') {
+        return new Response(null, { status: 200, headers });
+      }
+      const chicagoStr = new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' });
+      const chicagoNow = new Date(chicagoStr);
+      const day = chicagoNow.getDay();
+      const daysUntilFriday = day === 6 ? -1 : (5 - day + 7) % 7;
+      const friday = new Date(chicagoNow);
+      friday.setDate(chicagoNow.getDate() + daysUntilFriday);
+      const saturday = new Date(friday);
+      saturday.setDate(friday.getDate() + 1);
+
+      const fmtDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const result: any = {
+        parsha: 'Weekly Torah Portion',
+        candleLightingStr: '4:01 PM',
+        havdalahStr: '5:06 PM',
+        fridayDateStr: fmtDate(friday),
+        saturdayDateStr: fmtDate(saturday),
+      };
+
+      try {
+        const res = await fetch('https://www.hebcal.com/shabbat?cfg=json&geonameid=4887398&M=on&b=18', {
+          signal: AbortSignal.timeout(4000),
+        });
+        if (res.ok) {
+          const json: any = await res.json();
+          const items: any[] = json.items || [];
+          const candleItem = items.find((i) => i.category === 'candles');
+          const havdalahItem = items.find((i) => i.category === 'havdalah');
+          const parshaItem = items.find((i) => i.category === 'parashat');
+
+          if (candleItem?.title) {
+            const m = candleItem.title.match(/(\d+:\d+\s*[ap]m)/i);
+            if (m) result.candleLightingStr = m[1].toUpperCase().replace(/(AM|PM)/, ' $1').trim();
+          }
+          if (candleItem?.date) {
+            const cd = new Date(candleItem.date);
+            if (!isNaN(cd.getTime())) {
+              result.fridayDateStr = cd.toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' });
+            }
+          }
+          if (havdalahItem?.title) {
+            const m = havdalahItem.title.match(/(\d+:\d+\s*[ap]m)/i);
+            if (m) result.havdalahStr = m[1].toUpperCase().replace(/(AM|PM)/, ' $1').trim();
+          }
+          if (havdalahItem?.date) {
+            const hd = new Date(havdalahItem.date);
+            if (!isNaN(hd.getTime())) {
+              result.saturdayDateStr = hd.toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' });
+            }
+          }
+          if (parshaItem?.title) {
+            result.parsha = parshaItem.title;
+          }
+        }
+      } catch {}
+
+      return new Response(JSON.stringify(result), { status: 200, headers });
     }
 
     // 8. Guard: Return 404 JSON for any unhandled /api/* route to prevent falling through to HTML assets

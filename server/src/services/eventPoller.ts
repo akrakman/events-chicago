@@ -143,6 +143,26 @@ export const DEFAULT_SOURCES = [
     platform: 'SYNAGOGUE',
   },
   {
+    url: 'https://www.asbi.org/calendar',
+    name: "Anshe Sholom B'nai Israel (ASBI)",
+    platform: 'SYNAGOGUE',
+  },
+  {
+    url: 'https://www.shirhadash.org/calendar',
+    name: 'Shir Hadash Reconstructionist Synagogue',
+    platform: 'SYNAGOGUE',
+  },
+  {
+    url: 'https://www.kolhadash.com/calendar',
+    name: 'Kol Hadash Humanistic Congregation',
+    platform: 'SYNAGOGUE',
+  },
+  {
+    url: 'https://www.amshalom.com/calendar',
+    name: 'Am Shalom & Temple Sholom Chicago',
+    platform: 'SYNAGOGUE',
+  },
+  {
     url: 'https://www.juf.org/yld/',
     name: 'JUF Young Leadership Division (YLD)',
     platform: 'JUF',
@@ -257,13 +277,15 @@ export async function seedDefaultSources() {
     });
   }
 
-  // Ensure any legacy CHITRIBE items or chitribe.org URLs are purged from DB
+  // Ensure any legacy CHITRIBE items, chitribe.org URLs, or Morning Minyan spam are purged from DB
   await prisma.extractedItem.deleteMany({
     where: {
       OR: [
         { platform: 'CHITRIBE' },
         { sourceUrl: { contains: 'chitribe.org' } },
         { url: { contains: 'chitribe.org' } },
+        { title: { contains: 'Morning Minyan' } },
+        { title: { contains: 'morning minyan' } },
       ],
     },
   });
@@ -696,10 +718,13 @@ export async function pollSource(sourceId: string) {
     // Merge compiled primary events for this source (ensures full parity & offline resilience)
     const compiledForSource = getCompiledEventsForSource(source.url);
     for (const comp of compiledForSource) {
+      if (/\bmorning minyan\b/i.test(comp.title)) continue;
       const normComp = normalizeTitle(comp.title);
-      const alreadyExists = enrichedEvents.some(
-        (e) => e.url === comp.url || normalizeTitle(e.title) === normComp
-      );
+      const compDateStr = comp.eventDate ? comp.eventDate.slice(0, 10) : '';
+      const alreadyExists = enrichedEvents.some((e) => {
+        const eDateStr = e.eventDate ? e.eventDate.toISOString().slice(0, 10) : '';
+        return normalizeTitle(e.title) === normComp && eDateStr === compDateStr;
+      });
       if (!alreadyExists) {
         enrichedEvents.push({
           title: comp.title,
@@ -718,6 +743,8 @@ export async function pollSource(sourceId: string) {
         });
       }
     }
+
+    const filteredEnrichedEvents = enrichedEvents.filter((evt) => !/\bmorning minyan\b/i.test(evt.title));
 
     // 3. Store ScrapeJob in SQLite
     const job = await prisma.scrapeJob.create({
@@ -742,7 +769,7 @@ export async function pollSource(sourceId: string) {
     });
 
     // 5. Insert newly enriched events
-    for (const evt of enrichedEvents) {
+    for (const evt of filteredEnrichedEvents) {
       await prisma.extractedItem.create({
         data: {
           jobId: job.id,
@@ -775,10 +802,10 @@ export async function pollSource(sourceId: string) {
       },
     });
 
-    console.log(`[Poller] Successfully polled ${source.url}. Stored ${enrichedEvents.length} events.`);
+    console.log(`[Poller] Successfully polled ${source.url}. Stored ${filteredEnrichedEvents.length} events.`);
     return {
       success: true,
-      eventsCount: enrichedEvents.length,
+      eventsCount: filteredEnrichedEvents.length,
       jobId: job.id,
       durationMs: Date.now() - startTime,
     };

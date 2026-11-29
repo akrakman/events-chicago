@@ -10,6 +10,7 @@ import {
   CalendarPlus,
   Share2,
   Bookmark,
+  EyeOff,
 } from 'lucide-react';
 import { CommunityEvent } from '../types';
 
@@ -19,6 +20,8 @@ interface EventCardProps {
   onToggleBookmark?: (id: string) => void;
   onShare?: (event: CommunityEvent) => void;
   onViewDetails?: (event: CommunityEvent) => void;
+  onExcludeOrg?: (org: string) => void;
+  onExcludeSite?: (site: string) => void;
 }
 
 function parseDateDetails(dateStr?: string | null): {
@@ -144,10 +147,22 @@ export const EventCard: React.FC<EventCardProps> = ({
   onToggleBookmark,
   onShare,
   onViewDetails,
+  onExcludeOrg,
+  onExcludeSite,
 }) => {
   const [copied, setCopied] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [showHideMenu, setShowHideMenu] = useState(false);
   const dateInfo = parseDateDetails(event.eventDate || event.eventDateStr);
+
+  const eventDomain = (() => {
+    try {
+      return new URL(event.url).hostname.replace(/^www\./, '');
+    } catch {
+      return null;
+    }
+  })();
+  const orgLabel = event.organization || event.hostName || event.sourceName;
   const platStyle = getPlatformBadge(event.platform);
   const isChiTribeSource = event.platform === 'CHITRIBE' || (event.url && event.url.includes('chitribe.org'));
 
@@ -481,6 +496,57 @@ export const EventCard: React.FC<EventCardProps> = ({
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
             </button>
+
+            {/* Quick Exclude Organization or Website */}
+            {(onExcludeOrg || onExcludeSite) && (
+              <div className="relative">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowHideMenu((prev) => !prev);
+                  }}
+                  title="Exclude organization or website"
+                  className={`p-2 rounded-lg border transition ${
+                    showHideMenu
+                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                      : 'bg-slate-50 hover:bg-slate-100 text-slate-400 hover:text-rose-600 border-slate-200'
+                  }`}
+                >
+                  <EyeOff className="w-3.5 h-3.5" />
+                </button>
+                {showHideMenu && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute right-0 bottom-full mb-1.5 w-56 bg-white border border-slate-200 rounded-xl shadow-lg p-1.5 z-30 space-y-1 text-left"
+                  >
+                    {onExcludeOrg && orgLabel && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onExcludeOrg(orgLabel);
+                          setShowHideMenu(false);
+                        }}
+                        className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-800 transition truncate"
+                      >
+                        Exclude org: {orgLabel}
+                      </button>
+                    )}
+                    {onExcludeSite && eventDomain && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onExcludeSite(eventDomain);
+                          setShowHideMenu(false);
+                        }}
+                        className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-800 transition truncate"
+                      >
+                        Exclude site: {eventDomain}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

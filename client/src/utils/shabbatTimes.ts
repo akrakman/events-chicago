@@ -11,25 +11,42 @@ export interface ShabbatInfo {
   saturdayDateStr: string;
 }
 
-// Fallback astronomical calculation for Chicago sunset if offline
+function isChicagoDst(date: Date): boolean {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Chicago',
+      timeZoneName: 'short',
+    }).formatToParts(date);
+    return parts.find((p) => p.type === 'timeZoneName')?.value === 'CDT';
+  } catch {
+    const year = date.getFullYear();
+    const marchFirst = new Date(year, 2, 1);
+    const secondSundayMarch = 1 + ((7 - marchFirst.getDay()) % 7) + 7;
+    const dstStart = new Date(year, 2, secondSundayMarch, 2, 0, 0);
+
+    const novFirst = new Date(year, 10, 1);
+    const firstSundayNov = 1 + ((7 - novFirst.getDay()) % 7);
+    const dstEnd = new Date(year, 10, firstSundayNov, 2, 0, 0);
+
+    return date >= dstStart && date < dstEnd;
+  }
+}
+
+// Fallback astronomical calculation for Chicago sunset if API & Hebcal are offline
 function getChicagoSunTimes(date: Date) {
-  // Approximate Chicago sunset time (varies between 4:20 PM in Dec to 8:30 PM in June)
   const dayOfYear = Math.floor(
     (date.getTime() - new Date(date.getFullYear(), 0, 0).getTime()) / (1000 * 60 * 60 * 24)
   );
-  // Solar declination approximation
   const rad = Math.PI / 180;
   const dec = -23.45 * Math.cos(((2 * Math.PI) / 365) * (dayOfYear + 10)) * rad;
   const lat = 41.8781 * rad;
   const hourAngle = Math.acos(-Math.tan(lat) * Math.tan(dec));
   const sunsetHoursUtc = 12 + (hourAngle / rad) / 15 + 87.6298 / 15;
-  
-  // Approximate Chicago standard vs daylight time
-  const month = date.getMonth();
-  const isDst = month >= 2 && month <= 10;
+
+  const isDst = isChicagoDst(date);
   const offsetHours = isDst ? -5 : -6;
   const sunsetLocal = (sunsetHoursUtc + offsetHours + 24) % 24;
-  
+
   const sunsetHours = Math.floor(sunsetLocal);
   const sunsetMins = Math.floor((sunsetLocal - sunsetHours) * 60);
 
@@ -62,13 +79,24 @@ function getChicagoSunTimes(date: Date) {
 }
 
 export async function getChicagoShabbatTimes(): Promise<ShabbatInfo> {
-  const now = new Date();
-  const day = now.getDay(); // 0 is Sunday, 5 is Friday, 6 is Saturday
-  
-  // Find upcoming or current Friday
-  const daysUntilFriday = (5 - day + 7) % 7;
+  // 1. Prefer same-origin backend/worker endpoint (avoids browser CORS/ad-blocker blocks)
+  try {
+    const apiRes = await fetch('/api/shabbat-times', { signal: AbortSignal.timeout(4000) });
+    if (apiRes.ok) {
+      const data = await apiRes.json();
+      if (data?.candleLightingStr && data?.havdalahStr) {
+        return data as ShabbatInfo;
+      }
+    }
+  } catch {}
+
+  // Compute upcoming Friday & Saturday in America/Chicago timezone
+  const chicagoNowStr = new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' });
+  const now = new Date(chicagoNowStr);
+  const day = now.getDay();
+  const daysUntilFriday = day === 6 ? -1 : (5 - day + 7) % 7;
   const friday = new Date(now);
-  friday.setDate(now.getDate() + (day === 6 ? -1 : daysUntilFriday));
+  friday.setDate(now.getDate() + daysUntilFriday);
 
   const saturday = new Date(friday);
   saturday.setDate(friday.getDate() + 1);
@@ -76,9 +104,8 @@ export async function getChicagoShabbatTimes(): Promise<ShabbatInfo> {
   const fridayDateStr = friday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const saturdayDateStr = saturday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
-  // Default fallback
   const fallbackTimes = getChicagoSunTimes(friday);
-  let result: ShabbatInfo = {
+  const result: ShabbatInfo = {
     parsha: 'Weekly Torah Portion',
     candleLightingStr: fallbackTimes.candleLighting,
     havdalahStr: fallbackTimes.havdalah,
@@ -86,6 +113,7 @@ export async function getChicagoShabbatTimes(): Promise<ShabbatInfo> {
     saturdayDateStr,
   };
 
+  // 2. Fallback direct Hebcal lookup
   try {
     const res = await fetch(
       'https://www.hebcal.com/shabbat?cfg=json&geonameid=4887398&M=on&b=18',
@@ -100,18 +128,30 @@ export async function getChicagoShabbatTimes(): Promise<ShabbatInfo> {
 
       if (candleItem?.title) {
         const match = candleItem.title.match(/(\d+:\d+\s*[ap]m)/i);
-        if (match) result.candleLightingStr = match[1].toUpperCase();
+        if (match) result.candleLightingStr = match[1].toUpperCase().replace(/(AM|PM)/, ' $1').trim();
+      }
+      if (candleItem?.date) {
+        const cd = new Date(candleItem.date);
+        if (!isNaN(cd.getTime())) {
+          result.fridayDateStr = cd.toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' });
+        }
       }
       if (havdalahItem?.title) {
         const match = havdalahItem.title.match(/(\d+:\d+\s*[ap]m)/i);
-        if (match) result.havdalahStr = match[1].toUpperCase();
+        if (match) result.havdalahStr = match[1].toUpperCase().replace(/(AM|PM)/, ' $1').trim();
+      }
+      if (havdalahItem?.date) {
+        const hd = new Date(havdalahItem.date);
+        if (!isNaN(hd.getTime())) {
+          result.saturdayDateStr = hd.toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' });
+        }
       }
       if (parshaItem?.title) {
         result.parsha = parshaItem.title.replace(/^Parashat\s+/i, 'Parshat ');
       }
     }
   } catch {
-    // Graceful offline fallback
+    // Graceful offline fallback using accurate CST/CDT Chicago sunset calculation
   }
 
   return result;

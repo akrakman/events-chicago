@@ -42,13 +42,20 @@ export function classifyEvent(
     if (combined.includes('east lakeview')) organization = 'Chabad East Lakeview';
     else if (combined.includes('lakeview')) organization = 'Chabad Lakeview';
     else if (combined.includes('lincoln park')) organization = 'Chabad Lincoln Park';
+    else if (combined.includes('bucktown') || combined.includes('wicker park')) organization = 'Chabad Bucktown / Wicker Park';
     else if (combined.includes('loop')) organization = 'Chabad of the Loop';
+    else if (combined.includes('northwest suburban') || combined.includes('nws chabad')) organization = 'Northwest Suburban Chabad';
+    else if (combined.includes('vernon hills')) organization = 'Chabad of Vernon Hills';
+    else if (combined.includes('northbrook')) organization = 'Chabad of Northbrook';
+    else if (combined.includes('naperville')) organization = 'Chabad of Naperville';
+    else if (combined.includes('evanston')) organization = 'Chabad of Evanston';
+    else if (combined.includes('wilmette')) organization = 'Chabad of Wilmette';
     else organization = 'Chabad';
   } else if (combined.includes('base') || combined.includes('silverstein')) {
     orgGroup = 'Silverstein Base';
     if (combined.includes('logan square') || combined.includes('lgsq')) organization = 'Base Logan Square';
     else if (combined.includes('andersonville') || combined.includes('anvl')) organization = 'Base Andersonville';
-    else if (combined.includes('lincoln park')) organization = 'Base Lincoln Park';
+    else if (combined.includes('lincoln park') || combined.includes('base lincoln')) organization = 'Base Lincoln Park';
     else if (combined.includes('loop')) organization = 'Base Loop';
     else if (combined.includes('metrochihillel') || combined.includes('metro chicago hillel')) organization = 'Metro Chicago Hillel';
     else organization = 'Silverstein Base Chicago';
@@ -67,6 +74,21 @@ export function classifyEvent(
   } else if (combined.includes('anshe emet')) {
     orgGroup = 'Anshe Emet';
     organization = combined.includes('yad') ? 'Anshe Emet YAD' : 'Anshe Emet Synagogue';
+  } else if (combined.includes('asbi') || combined.includes('anshe sholom')) {
+    orgGroup = 'Synagogues & Congregations';
+    organization = "Anshe Sholom B'nai Israel (ASBI)";
+  } else if (combined.includes('shir hadash')) {
+    orgGroup = 'Synagogues & Congregations';
+    organization = 'Shir Hadash Reconstructionist Synagogue';
+  } else if (combined.includes('am shalom')) {
+    orgGroup = 'Synagogues & Congregations';
+    organization = 'Am Shalom';
+  } else if (combined.includes('temple sholom') || combined.includes('sholomchicago')) {
+    orgGroup = 'Synagogues & Congregations';
+    organization = 'Temple Sholom of Chicago';
+  } else if (combined.includes("b'nai tikvah") || combined.includes('bnai tikvah') || combined.includes('cbtdeerfield')) {
+    orgGroup = 'Synagogues & Congregations';
+    organization = "Congregation B'nai Tikvah";
   } else if (combined.includes('kam isaiah israel') || combined.includes('kamii')) {
     orgGroup = 'Synagogues & Congregations';
     organization = 'KAM Isaiah Israel';
@@ -79,10 +101,10 @@ export function classifyEvent(
   } else if (combined.includes('temple beth-el') || combined.includes('beth-el')) {
     orgGroup = 'Synagogues & Congregations';
     organization = 'Temple Beth-El';
-  } else if (combined.includes('rodfei zedek') || combined.includes('crz')) {
+  } else if (combined.includes('rodfei zedek') || combined.includes('rodfei') || combined.includes('crz')) {
     orgGroup = 'Synagogues & Congregations';
     organization = 'Congregation Rodfei Zedek';
-  } else if (combined.includes('north suburban synagogue') || combined.includes('nssbe')) {
+  } else if (combined.includes('north suburban synagogue') || combined.includes('north shore synagogue') || combined.includes('nssbe')) {
     orgGroup = 'Synagogues & Congregations';
     organization = 'North Suburban Synagogue Beth El';
   } else if (combined.includes('central avenue synagogue')) {
@@ -100,28 +122,31 @@ export function classifyEvent(
   } else if (combined.includes('shalva')) {
     orgGroup = 'Civic & Social Justice';
     organization = 'Shalva Chicago';
-  } else if (combined.includes('israeli cinema') || combined.includes('cultural')) {
+  } else if (combined.includes('chitribe') || combined.includes('matzo bash')) {
+    orgGroup = 'Chicago YJP Socials';
+    organization = 'Chicago YJP Socials';
+  } else if (combined.includes('israeli cinema') || combined.includes('yivo') || combined.includes('cultural')) {
     orgGroup = 'Arts & Culture';
     organization = hostName || 'Chicago Jewish Cultural Collaborative';
   }
 
   // 2. Neighborhood
   let neighborhood: string | null = null;
-  if (combined.includes('lakeview') || combined.includes('lake view') || combined.includes('wrigley')) {
+  if (combined.includes('lakeview') || combined.includes('lake view') || combined.includes('wrigley') || combined.includes('graystone') || combined.includes('asbi') || combined.includes('temple sholom') || combined.includes('second unitarian')) {
     neighborhood = 'Lakeview / Wrigleyville';
-  } else if (combined.includes('lincoln park') || combined.includes('old town')) {
+  } else if (combined.includes('lincoln park') || combined.includes('old town') || combined.includes('base lincoln')) {
     neighborhood = 'Lincoln Park / Old Town';
-  } else if (combined.includes('wicker park') || combined.includes('bucktown') || combined.includes('logan square')) {
+  } else if (combined.includes('wicker park') || combined.includes('bucktown') || combined.includes('logan square') || combined.includes('koval') || combined.includes('irving park')) {
     neighborhood = 'Wicker Park / Bucktown';
-  } else if (combined.includes('streeterville') || combined.includes('gold coast') || combined.includes('river north')) {
+  } else if (combined.includes('streeterville') || combined.includes('gold coast') || combined.includes('river north') || combined.includes('grapes & grains') || combined.includes('io theater')) {
     neighborhood = 'Streeterville / River North';
-  } else if (combined.includes('loop') || combined.includes('downtown') || combined.includes('fulton')) {
+  } else if (combined.includes('loop') || combined.includes('downtown') || combined.includes('fulton') || combined.includes('daley plaza') || combined.includes('united center') || combined.includes('thalia hall')) {
     neighborhood = 'Downtown / Loop';
   } else if (combined.includes('hyde park') || combined.includes('south side') || combined.includes('5200 s hyde park')) {
     neighborhood = 'Hyde Park';
-  } else if (combined.includes('andersonville') || combined.includes('rogers park') || combined.includes('edgewater')) {
+  } else if (combined.includes('andersonville') || combined.includes('rogers park') || combined.includes('edgewater') || combined.includes('just harvest') || combined.includes('noon-o-kabab') || combined.includes('uptown')) {
     neighborhood = 'Andersonville / Rogers Park';
-  } else if (combined.includes('skokie') || combined.includes('northbrook') || combined.includes('highland park') || combined.includes('evanston') || combined.includes('suburb')) {
+  } else if (combined.includes('skokie') || combined.includes('northbrook') || combined.includes('highland park') || combined.includes('evanston') || combined.includes('deerfield') || combined.includes('vernon hills') || combined.includes('glencoe') || combined.includes('wilmette') || combined.includes('naperville') || combined.includes('northwest suburban') || combined.includes('shir hadash') || combined.includes('kol hadash') || combined.includes('suburb')) {
     neighborhood = 'Suburbs / Chicagoland';
   } else if (combined.includes('virtual') || combined.includes('zoom') || combined.includes('online')) {
     neighborhood = 'Virtual / Online';

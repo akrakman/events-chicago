@@ -1,6 +1,62 @@
 {
   "events": [
     {
+      "id": "cjl_shabbat_20261204",
+      "title": "Chabad Center for Jewish Life: Shabbat Community Dinner & Services",
+      "url": "https://www.centerforjewishlife.com/",
+      "platform": "CHABAD",
+      "itemType": "EVENT",
+      "eventDate": "2026-12-04T23:30:00.000Z",
+      "eventDateStr": "Fri, Dec 4, 2026, 5:30 PM CST",
+      "eventEndDate": null,
+      "description": "Friday night Kabbalat Shabbat services and community Shabbat dinner at Chabad Center for Jewish Life Downtown (note: online standard reservations for Dec 4–5 were marked closed; check centerforjewishlife.com for waitlist/future weeks).",
+      "imageUrl": null,
+      "location": "1236 N Dearborn Pkwy, Gold Coast / Downtown, Chicago, IL",
+      "hostName": "Chabad Center for Jewish Life (Downtown)",
+      "organization": "Chabad Center for Jewish Life (Downtown)",
+      "orgGroup": "Chabad",
+      "neighborhood": "Streeterville / River North",
+      "categories": [
+        "Shabbat",
+        "Holiday",
+        "Dinner & Meals"
+      ],
+      "rsvpCount": null,
+      "isPinned": false,
+      "sourceName": "Chabad Center for Jewish Life (Downtown Chicago)",
+      "sourceUrl": "https://www.centerforjewishlife.com/",
+      "createdAt": "2026-11-30T03:08:00.206Z",
+      "updatedAt": "2026-11-30T03:08:00.206Z"
+    },
+    {
+      "id": "partiful_YR1YRUayko1fceXKGNmN",
+      "title": "1st Friday & 1st Night - Sephardic Hanukkah Shabbat Dinner - December 4th",
+      "url": "https://partiful.com/e/YR1YRUayko1fceXKGNmN",
+      "platform": "PARTIFUL",
+      "itemType": "EVENT",
+      "eventDate": "2026-12-05T00:00:00.000Z",
+      "eventDateStr": "Fri, Dec 4, 2026, 6:00 PM CST",
+      "eventEndDate": null,
+      "description": "First Friday & 1st Night of Chanukah Sephardic Shabbat Dinner hosted with Congregation Anshey Sfard.",
+      "imageUrl": "https://firebasestorage.googleapis.com/v0/b/getpartiful.appspot.com/o/external%2Fuser%2FBruAw2woLs7PQfrjAyVw%2F1s7IWziv0qrtDZ6tJEKtQ?alt=media&token=41eccd51-82e4-4ae9-99ae-288cde8acffe",
+      "location": "Lakeview, Chicago, IL",
+      "hostName": "Congregation Anshey Sfard",
+      "organization": "Congregation Anshey Sfard",
+      "orgGroup": "Synagogues & Congregations",
+      "neighborhood": "Lakeview / Wrigleyville",
+      "categories": [
+        "Shabbat",
+        "Holiday",
+        "Dinner & Meals"
+      ],
+      "rsvpCount": null,
+      "isPinned": true,
+      "sourceName": "Congregation Anshey Sfard (Sephardic First Fridays)",
+      "sourceUrl": "https://partiful.com/u/BruAw2woLs7PQfrjAyVw",
+      "createdAt": "2026-11-30T03:08:00.197Z",
+      "updatedAt": "2026-11-30T03:08:00.206Z"
+    },
+    {
       "id": "partiful_1lV37kMYtIikPJExHmZv",
       "title": "Israeli Dancing!",
       "url": "https://partiful.com/e/1lV37kMYtIikPJExHmZv",
@@ -8215,15 +8271,15 @@
     },
     {
       "id": "dec2026_25_mx2gg5pm",
-      "title": "First Fry-day, Chanukah Edition! Shabbat Dinner",
+      "title": "First Fridays: First Fry-day, Chanukah Edition! Shabbat Dinner",
       "url": "https://www.jewishbucktown.com/templates/articlecco_cdo/aid/6397946/jewish/First-Fridays-Shabbat.htm",
       "itemType": "EVENT",
       "platform": "CHABAD",
-      "description": "A Chanukah-themed Shabbat dinner for young Jewish professionals, including Kabbalat Shabbat services, mingling, and a sit-down meal. Links:Register / RSVP",
+      "description": "Monthly First Fridays YJP Shabbat dinner hosted by Bucktown Wicker Park Chabad & YJP Chicago. 7:00 PM Kabbalat Shabbat Services, 7:30 PM mingling, open bar, and sit-down Chanukah Shabbat dinner at The Living Room (1632 N. Milwaukee Ave).",
       "imageUrl": null,
       "eventDate": "2026-12-05T01:00:00.000Z",
       "eventDateStr": "Fri, Dec 4, 2026, 7:00 PM CST",
-      "location": "The Living Room",
+      "location": "The Living Room, 1632 N Milwaukee Ave, Bucktown / Wicker Park, Chicago, IL",
       "hostName": "Chabad Bucktown / Wicker Park",
       "rsvpCount": null,
       "isPinned": false,
@@ -9111,7 +9167,7 @@
       "sourceUrl": "https://www.nslchabad.org/",
       "createdAt": "2026-11-29T23:13:07.306Z",
       "updatedAt": "2026-11-29T23:13:07.306Z",
-      "organization": "Chabad of the Loop",
+      "organization": "Chabad Center for Jewish Life (Downtown)",
       "orgGroup": "Chabad",
       "neighborhood": "Streeterville / River North",
       "categories": [
@@ -9136,9 +9192,9 @@
       "sourceUrl": "https://www.nslchabad.org/",
       "createdAt": "2026-11-29T23:13:07.306Z",
       "updatedAt": "2026-11-29T23:13:07.306Z",
-      "organization": "Chabad",
+      "organization": "Chabad Center for Jewish Life (Downtown)",
       "orgGroup": "Chabad",
-      "neighborhood": "Downtown / Loop",
+      "neighborhood": "Streeterville / River North",
       "categories": [
         "Arts & Culture"
       ]

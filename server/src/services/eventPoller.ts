@@ -212,6 +212,26 @@ export const DEFAULT_SOURCES = [
     name: 'Lakeview Moishe Pod (MemGlobal)',
     platform: 'MEMGLOBAL',
   },
+  {
+    url: 'https://partiful.com/u/BruAw2woLs7PQfrjAyVw',
+    name: 'Congregation Anshey Sfard (Sephardic First Fridays)',
+    platform: 'PARTIFUL',
+  },
+  {
+    url: 'https://www.centerforjewishlife.com/',
+    name: 'Chabad Center for Jewish Life (Downtown Chicago)',
+    platform: 'CHABAD',
+  },
+  {
+    url: 'https://linktr.ee/jlifechicago',
+    name: 'J-Life Chicago (Linktree)',
+    platform: 'LINKTREE',
+  },
+  {
+    url: 'https://www.jlifechi.org/',
+    name: 'J-Life Chicago',
+    platform: 'COMMUNITY',
+  },
 ];
 
 let isPollingInProgress = false;

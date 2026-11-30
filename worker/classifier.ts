@@ -44,6 +44,7 @@ export function classifyEvent(
     else if (combined.includes('lincoln park')) organization = 'Chabad Lincoln Park';
     else if (combined.includes('bucktown') || combined.includes('wicker park')) organization = 'Chabad Bucktown / Wicker Park';
     else if (combined.includes('loop')) organization = 'Chabad of the Loop';
+    else if (combined.includes('center for jewish life') || combined.includes('centerforjewishlife') || combined.includes('dearborn')) organization = 'Chabad Center for Jewish Life (Downtown)';
     else if (combined.includes('northwest suburban') || combined.includes('nws chabad')) organization = 'Northwest Suburban Chabad';
     else if (combined.includes('vernon hills')) organization = 'Chabad of Vernon Hills';
     else if (combined.includes('northbrook')) organization = 'Chabad of Northbrook';
@@ -65,6 +66,12 @@ export function classifyEvent(
   } else if (combined.includes('onetable')) {
     orgGroup = 'OneTable';
     organization = 'OneTable';
+  } else if (combined.includes('j-life') || combined.includes('jlife')) {
+    orgGroup = 'J-Life Chicago';
+    organization = 'J-Life Chicago';
+  } else if (combined.includes('anshey sfard')) {
+    orgGroup = 'Synagogues & Congregations';
+    organization = 'Congregation Anshey Sfard';
   } else if (combined.includes('juf') || combined.includes('yld') || combined.includes('young leadership')) {
     orgGroup = 'JUF / YLD';
     organization = 'JUF Young Leadership Division';
@@ -138,7 +145,7 @@ export function classifyEvent(
     neighborhood = 'Lincoln Park / Old Town';
   } else if (combined.includes('wicker park') || combined.includes('bucktown') || combined.includes('logan square') || combined.includes('koval') || combined.includes('irving park')) {
     neighborhood = 'Wicker Park / Bucktown';
-  } else if (combined.includes('streeterville') || combined.includes('gold coast') || combined.includes('river north') || combined.includes('grapes & grains') || combined.includes('io theater')) {
+  } else if (combined.includes('streeterville') || combined.includes('gold coast') || combined.includes('river north') || combined.includes('dearborn') || combined.includes('grapes & grains') || combined.includes('io theater')) {
     neighborhood = 'Streeterville / River North';
   } else if (combined.includes('loop') || combined.includes('downtown') || combined.includes('fulton') || combined.includes('daley plaza') || combined.includes('united center') || combined.includes('thalia hall')) {
     neighborhood = 'Downtown / Loop';

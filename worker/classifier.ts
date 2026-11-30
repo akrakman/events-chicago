@@ -52,6 +52,9 @@ export function classifyEvent(
     else if (combined.includes('evanston')) organization = 'Chabad of Evanston';
     else if (combined.includes('wilmette')) organization = 'Chabad of Wilmette';
     else organization = 'Chabad';
+  } else if (t.includes('yld') || h.includes('juf young leadership') || s.includes('juf young leadership')) {
+    orgGroup = 'JUF / YLD';
+    organization = 'JUF Young Leadership Division (YLD)';
   } else if (combined.includes('base') || combined.includes('silverstein')) {
     orgGroup = 'Silverstein Base';
     if (combined.includes('logan square') || combined.includes('lgsq')) organization = 'Base Logan Square';
@@ -139,15 +142,15 @@ export function classifyEvent(
 
   // 2. Neighborhood
   let neighborhood: string | null = null;
-  if (combined.includes('lakeview') || combined.includes('lake view') || combined.includes('wrigley') || combined.includes('graystone') || combined.includes('asbi') || combined.includes('temple sholom') || combined.includes('second unitarian')) {
+  if (combined.includes('lakeview') || combined.includes('lake view') || combined.includes('wrigley') || combined.includes('graystone') || combined.includes('asbi') || combined.includes('temple sholom') || combined.includes('second unitarian') || combined.includes('bernard zell')) {
     neighborhood = 'Lakeview / Wrigleyville';
-  } else if (combined.includes('lincoln park') || combined.includes('old town') || combined.includes('base lincoln')) {
+  } else if (combined.includes('lincoln park') || combined.includes('old town') || combined.includes('base lincoln') || combined.includes('kibbitznest')) {
     neighborhood = 'Lincoln Park / Old Town';
-  } else if (combined.includes('wicker park') || combined.includes('bucktown') || combined.includes('logan square') || combined.includes('koval') || combined.includes('irving park')) {
+  } else if (combined.includes('wicker park') || combined.includes('bucktown') || combined.includes('logan square') || combined.includes('koval') || combined.includes('irving park') || combined.includes('salt shed')) {
     neighborhood = 'Wicker Park / Bucktown';
   } else if (combined.includes('streeterville') || combined.includes('gold coast') || combined.includes('river north') || combined.includes('dearborn') || combined.includes('grapes & grains') || combined.includes('io theater')) {
     neighborhood = 'Streeterville / River North';
-  } else if (combined.includes('loop') || combined.includes('downtown') || combined.includes('fulton') || combined.includes('daley plaza') || combined.includes('united center') || combined.includes('thalia hall')) {
+  } else if (combined.includes('loop') || combined.includes('downtown') || combined.includes('fulton') || combined.includes('aberdeen tap') || combined.includes('daley plaza') || combined.includes('united center') || combined.includes('thalia hall')) {
     neighborhood = 'Downtown / Loop';
   } else if (combined.includes('hyde park') || combined.includes('south side') || combined.includes('5200 s hyde park')) {
     neighborhood = 'Hyde Park';

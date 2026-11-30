@@ -835,6 +835,84 @@ export async function pollSource(sourceId: string) {
       console.log(`[Poller] Found ${tResult.items.length} live events from Mishkan Chicago`);
     }
     // ------------------------------------------------------------------------
+    // CASE B2: JUF Young Leadership Division (YLD) & Young Adults (Tribe Events REST API)
+    // ------------------------------------------------------------------------
+    else if (source.platform === 'JUF' || source.url.includes('juf.org')) {
+      scrapeMethod = 'CHEERIO_STATIC';
+      console.log(`[Poller] Scraping JUF YLD & Young Adults REST API: ${source.url}`);
+      const todayStr = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const endpoints = [
+        `https://www.juf.org/wp-json/tribe/events/v1/events?categories=young-adults&per_page=50&start_date=${todayStr}`,
+        `https://www.juf.org/wp-json/tribe/events/v1/events?categories=lgbtqia,professionals,russian-speakers&per_page=50&start_date=${todayStr}`,
+        `https://www.juf.org/wp-json/tribe/events/v1/events?search=YLD&per_page=30&start_date=${todayStr}`,
+      ];
+      const seenIds = new Set<string>();
+      const apiResults = await Promise.all(
+        endpoints.map((ep) =>
+          fetch(ep, { headers: { ...BROWSER_HEADERS, Accept: 'application/json' }, signal: AbortSignal.timeout(10000) })
+            .then((r) => (r.ok ? r.json() : { events: [] }))
+            .catch(() => ({ events: [] }))
+        )
+      );
+
+      jobTitle = source.name || 'JUF Young Leadership Division (YLD)';
+      jobDescription = 'JUF Young Leadership Division (YLD), Pride, RJD, and JPN Young Professional events in Chicago';
+      jobAuthor = 'JUF Young Leadership Division (YLD)';
+
+      for (const payload of apiResults as any[]) {
+        for (const e of payload?.events || []) {
+          const key = String(e.id || e.url || '');
+          if (!key || seenIds.has(key)) continue;
+          const catSlugs = (e.categories || []).map((c: any) => String(c.slug || '').toLowerCase());
+          const rawTitle = decodeHtmlEntities(String(e.title || '')
+            .replace(/&#8217;|&#8216;/g, "'")
+            .replace(/&#8220;|&#8221;/g, '"')
+            .replace(/&#038;/g, '&'));
+          if (
+            !rawTitle ||
+            /\bmorning minyan\b|\bjbaby\b|\bpj library\b/i.test(rawTitle) ||
+            catSlugs.some((c: string) => ['young-families', 'with-kids', 'teens-tweens', 'seniors', 'individuals-with-disabilities'].includes(c))
+          ) {
+            continue;
+          }
+          seenIds.add(key);
+
+          const cleanDesc = e.description
+            ? decodeHtmlEntities(String(e.description).replace(/<[^>]*>?/gm, ' '))
+            : null;
+          const locParts = [
+            e.venue?.venue ? decodeHtmlEntities(String(e.venue.venue).replace(/&#8217;/g, "'")) : null,
+            e.venue?.address || null,
+            e.venue?.city || null,
+          ].filter(Boolean);
+          const location = locParts.length > 0 ? locParts.join(', ') : null;
+          const startIso = e.utc_start_date
+            ? `${String(e.utc_start_date).replace(' ', 'T')}Z`
+            : e.start_date
+              ? new Date(`${String(e.start_date).replace(' ', 'T')}-06:00`).toISOString()
+              : null;
+          const endIso = e.utc_end_date ? `${String(e.utc_end_date).replace(' ', 'T')}Z` : null;
+
+          enrichedEvents.push({
+            title: rawTitle,
+            url: e.url,
+            platform: 'JUF',
+            itemType: 'EVENT',
+            eventDate: startIso ? new Date(startIso) : null,
+            eventDateStr: e.start_date || startIso || null,
+            eventEndDate: endIso ? new Date(endIso) : null,
+            description: cleanDesc ? cleanDesc.slice(0, 600) : null,
+            imageUrl: e.image?.url || null,
+            location,
+            hostName: 'JUF Young Leadership Division (YLD)',
+            rsvpCount: null,
+            isPinned: /big event|fundraiser|chanukah|hanukkah/i.test(rawTitle),
+          });
+        }
+      }
+      console.log(`[Poller] Found ${enrichedEvents.length} live JUF YLD & Young Adult events`);
+    }
+    // ------------------------------------------------------------------------
     // CASE C: Primary Community Organization Websites (Chabad, Synagogues, JUF, Community)
     // ------------------------------------------------------------------------
     else if (

@@ -838,6 +838,107 @@ async function scrapeChabadEvent(url: string, sourceName: string): Promise<Commu
   }
 }
 
+// 1B. Scrape JUF Young Leadership Division (YLD) & Young Adults REST API
+async function scrapeJufYld(url: string, sourceName: string): Promise<CommunityEvent[]> {
+  try {
+    const todayStr = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const endpoints = [
+      `https://www.juf.org/wp-json/tribe/events/v1/events?categories=young-adults&per_page=50&start_date=${todayStr}`,
+      `https://www.juf.org/wp-json/tribe/events/v1/events?categories=lgbtqia,professionals,russian-speakers&per_page=50&start_date=${todayStr}`,
+      `https://www.juf.org/wp-json/tribe/events/v1/events?search=YLD&per_page=30&start_date=${todayStr}`,
+    ];
+    const decode = (s: string) =>
+      (s || '')
+        .replace(/&#8211;|&ndash;/g, '–')
+        .replace(/&#8212;|&mdash;/g, '—')
+        .replace(/&#8217;|&#8216;|&#0?39;|&rsquo;|&lsquo;/g, "'")
+        .replace(/&#8220;|&#8221;|&quot;/g, '"')
+        .replace(/&#038;|&amp;/g, '&')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const payloads = await Promise.all(
+      endpoints.map((ep) =>
+        fetch(ep, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36',
+            Accept: 'application/json',
+          },
+          signal: AbortSignal.timeout(8000),
+        })
+          .then((r) => (r.ok ? r.json() : { events: [] }))
+          .catch(() => ({ events: [] }))
+      )
+    );
+
+    const seen = new Set<string>();
+    const out: CommunityEvent[] = [];
+
+    for (const data of payloads as any[]) {
+      for (const e of data?.events || []) {
+        const key = String(e.id || e.url || '');
+        if (!key || seen.has(key)) continue;
+        const catSlugs = (e.categories || []).map((c: any) => String(c.slug || '').toLowerCase());
+        const cleanTitle = decode(String(e.title || ''));
+        if (
+          !cleanTitle ||
+          /\bmorning minyan\b|\bjbaby\b|\bpj library\b/i.test(cleanTitle) ||
+          catSlugs.some((c: string) => ['young-families', 'with-kids', 'teens-tweens', 'seniors', 'individuals-with-disabilities'].includes(c))
+        ) {
+          continue;
+        }
+        seen.add(key);
+
+        const desc = e.description ? decode(String(e.description).replace(/<[^>]+>/g, ' ')).slice(0, 600) : null;
+        const locParts = [
+          e.venue?.venue ? decode(String(e.venue.venue)) : null,
+          e.venue?.address || null,
+          e.venue?.city || null,
+        ].filter(Boolean);
+        const loc = locParts.length > 0 ? locParts.join(', ') : null;
+        const hostName = 'JUF Young Leadership Division (YLD)';
+        const meta = classifyEvent(cleanTitle, desc, loc, hostName, sourceName);
+
+        const startIso = e.utc_start_date
+          ? `${String(e.utc_start_date).replace(' ', 'T')}Z`
+          : e.start_date
+            ? new Date(`${String(e.start_date).replace(' ', 'T')}-06:00`).toISOString()
+            : null;
+        const endIso = e.utc_end_date ? `${String(e.utc_end_date).replace(' ', 'T')}Z` : null;
+
+        out.push({
+          id: `juf_${e.id}`,
+          title: cleanTitle,
+          url: e.url,
+          itemType: 'EVENT',
+          platform: 'JUF',
+          description: desc,
+          imageUrl: e.image?.url || null,
+          eventDate: startIso,
+          eventDateStr: e.start_date || startIso || null,
+          eventEndDate: endIso,
+          location: loc,
+          hostName,
+          rsvpCount: null,
+          isPinned: /big event|fundraiser|chanukah|hanukkah/i.test(cleanTitle),
+          sourceName,
+          sourceUrl: url,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          organization: meta.organization,
+          orgGroup: meta.orgGroup,
+          neighborhood: meta.neighborhood,
+          categories: meta.categories,
+        });
+      }
+    }
+    return out;
+  } catch (err) {
+    console.warn('[Poller] JUF YLD scrape error:', err);
+    return [];
+  }
+}
+
 // Poll any arbitrary source
 async function pollSingleSource(source: MonitoredSource): Promise<CommunityEvent[]> {
   const url = source.url;
@@ -846,6 +947,9 @@ async function pollSingleSource(source: MonitoredSource): Promise<CommunityEvent
 
   if (platform === 'MISHKAN' || url.includes('tribe/events') || url.includes('mishkanchicago.org')) {
     return await scrapeMishkan(url, name);
+  }
+  if (platform === 'JUF' || url.includes('juf.org')) {
+    return await scrapeJufYld(url, name);
   }
   if (platform === 'PARTIFUL' && url.includes('partiful.com/u/')) {
     return await scrapePartifulProfile(url, name);

@@ -189,7 +189,7 @@ export const DEFAULT_SOURCES = [
   },
   {
     url: 'https://dinners.onetable.org/chicago',
-    name: 'OneTable Chicago & Streeterville Moishe Pod',
+    name: 'OneTable Chicago',
     platform: 'ONETABLE',
   },
   {

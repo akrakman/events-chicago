@@ -27,7 +27,7 @@ export function classifyEvent(
   let organization = hostName?.trim() || sourceName?.trim() || 'Community Organizer';
   let orgGroup = 'Other Community';
 
-  if (combined.includes('moishe') || combined.includes('moho')) {
+  if (combined.includes('moishe') || combined.includes('moho') || ((combined.includes('mem global') || combined.includes('memglobal')) && (combined.includes('wrigley') || combined.includes('lincoln park') || combined.includes('wicker park') || combined.includes('lakeview') || combined.includes('streeterville') || combined.includes('rsj')))) {
     orgGroup = 'Moishe House';
     if (combined.includes('wrigley')) organization = 'Moishe House: Wrigleyville';
     else if (combined.includes('lincoln park') || combined.includes('lp moho')) organization = 'Moishe House: Lincoln Park';
@@ -256,8 +256,9 @@ export function classifyEvent(
  * Normalizes title for deduplication comparison.
  */
 export function normalizeTitle(title: string): string {
-  return title
+  return (title || '')
     .toLowerCase()
+    .replace(/\s*[-–—:]?\s*\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b\s*$/g, '')
     .replace(/[^\w\s]/g, '')
     .replace(/\s+/g, ' ')
     .trim();

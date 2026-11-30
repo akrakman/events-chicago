@@ -85,6 +85,13 @@ const DEFAULT_SOURCES: MonitoredSource[] = [
   { id: '32', name: 'Shir Hadash Reconstructionist Synagogue', platform: 'SYNAGOGUE', url: 'https://www.shirhadash.org/calendar', isActive: true, lastPolledAt: new Date().toISOString(), lastStatus: 'SUCCESS', errorMessage: null, createdAt: '2026-11-29T00:00:00.000Z', updatedAt: new Date().toISOString() },
   { id: '33', name: 'Kol Hadash Humanistic Congregation', platform: 'SYNAGOGUE', url: 'https://www.kolhadash.com/calendar', isActive: true, lastPolledAt: new Date().toISOString(), lastStatus: 'SUCCESS', errorMessage: null, createdAt: '2026-11-29T00:00:00.000Z', updatedAt: new Date().toISOString() },
   { id: '34', name: 'Am Shalom & Temple Sholom Chicago', platform: 'SYNAGOGUE', url: 'https://www.amshalom.com/calendar', isActive: true, lastPolledAt: new Date().toISOString(), lastStatus: 'SUCCESS', errorMessage: null, createdAt: '2026-11-29T00:00:00.000Z', updatedAt: new Date().toISOString() },
+  { id: '35', name: 'Moishe House: Wicker Park (Partiful)', platform: 'PARTIFUL', url: 'https://partiful.com/u/BELhDTxM22Drg12XsdHq', isActive: true, lastPolledAt: new Date().toISOString(), lastStatus: 'SUCCESS', errorMessage: null, createdAt: '2026-11-29T00:00:00.000Z', updatedAt: new Date().toISOString() },
+  { id: '36', name: 'Moishe House: Wrigleyville (Partiful)', platform: 'PARTIFUL', url: 'https://partiful.com/u/cHGrDsGU9tgZeTs0Toea', isActive: true, lastPolledAt: new Date().toISOString(), lastStatus: 'SUCCESS', errorMessage: null, createdAt: '2026-11-29T00:00:00.000Z', updatedAt: new Date().toISOString() },
+  { id: '37', name: 'OneTable Chicago & Streeterville Moishe Pod', platform: 'ONETABLE', url: 'https://dinners.onetable.org/chicago', isActive: true, lastPolledAt: new Date().toISOString(), lastStatus: 'SUCCESS', errorMessage: null, createdAt: '2026-11-29T00:00:00.000Z', updatedAt: new Date().toISOString() },
+  { id: '38', name: 'Moishe House: Lincoln Park (MemGlobal)', platform: 'MEMGLOBAL', url: 'https://memglobal.org/find-a-house/moishe-house-chicago-lincoln-park/', isActive: true, lastPolledAt: new Date().toISOString(), lastStatus: 'SUCCESS', errorMessage: null, createdAt: '2026-11-29T00:00:00.000Z', updatedAt: new Date().toISOString() },
+  { id: '39', name: 'Moishe House: Wrigleyville (MemGlobal)', platform: 'MEMGLOBAL', url: 'https://memglobal.org/find-a-house/moishe-house-chicago-wrigleyville/', isActive: true, lastPolledAt: new Date().toISOString(), lastStatus: 'SUCCESS', errorMessage: null, createdAt: '2026-11-29T00:00:00.000Z', updatedAt: new Date().toISOString() },
+  { id: '40', name: 'Moishe House: Wicker Park (MemGlobal)', platform: 'MEMGLOBAL', url: 'https://memglobal.org/find-a-house/moishe-house-chicago-wicker-park/', isActive: true, lastPolledAt: new Date().toISOString(), lastStatus: 'SUCCESS', errorMessage: null, createdAt: '2026-11-29T00:00:00.000Z', updatedAt: new Date().toISOString() },
+  { id: '41', name: 'Lakeview Moishe Pod (MemGlobal)', platform: 'MEMGLOBAL', url: 'https://memglobal.org/find-a-house/moishe-pod-chicago-lakeview/', isActive: true, lastPolledAt: new Date().toISOString(), lastStatus: 'SUCCESS', errorMessage: null, createdAt: '2026-11-29T00:00:00.000Z', updatedAt: new Date().toISOString() },
 ];
 
 // In-Memory store for Cloudflare Worker isolate
@@ -97,6 +104,8 @@ function detectPlatform(url: string): string {
   const u = url.toLowerCase();
   if (u.includes('linktr.ee/')) return 'LINKTREE';
   if (u.includes('partiful.com/')) return 'PARTIFUL';
+  if (u.includes('onetable.org')) return 'ONETABLE';
+  if (u.includes('memglobal.org')) return 'MEMGLOBAL';
   if (u.includes('heylo.com') || u.includes('heylo.group')) return 'HEYLO';
   if (u.includes('tribe/events') || u.includes('mishkanchicago.org')) return 'MISHKAN';
   if (u.includes('chabad') || u.includes('jewish') || u.includes('articlecco_cdo') || u.includes('section_cdo')) return 'CHABAD';
@@ -331,6 +340,219 @@ async function enrichHeyloEvent(url: string): Promise<Partial<CommunityEvent> | 
   }
 }
 
+// 2C. Scrape OneTable Chicago / single OneTable dinner via GraphQL
+async function enrichOneTableEvent(url: string, sourceName: string): Promise<CommunityEvent | null> {
+  const uuidMatch = url.match(/\/events\/([0-9a-f-]{36})/i);
+  if (!uuidMatch) return null;
+  try {
+    const query = `query($uuid: String!) {
+      event: eventByUuid(uuid: $uuid) {
+        id uuid title scheduledAt endsAt description virtual neighborhood
+        cover { mediumUrl originalUrl }
+        partnershipCampaign { id slug campaignName }
+        eventHosts { nodes { profile { firstName lastName bio } } }
+      }
+    }`;
+    const res = await fetch('https://app-prod.internal.onetable.org/graphql', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ query, variables: { uuid: uuidMatch[1] } }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return null;
+    const json: any = await res.json();
+    const ev = json?.data?.event;
+    if (!ev || !ev.title) return null;
+    const campaign = ev.partnershipCampaign?.campaignName || '';
+    const hosts = (ev.eventHosts?.nodes || [])
+      .map((n: any) => [n?.profile?.firstName, n?.profile?.lastName].filter(Boolean).join(' ').trim())
+      .filter(Boolean)
+      .join(', ');
+    const hostLabel = campaign
+      ? `${sourceName} (${campaign})`
+      : hosts
+        ? `${hosts} (${sourceName})`
+        : sourceName;
+    const location = ev.virtual ? 'Virtual / Online' : ev.neighborhood ? `${ev.neighborhood}, Chicago, IL` : 'Chicago, IL';
+    const canonicalUrl = `https://dinners.onetable.org/events/${ev.uuid}/details?shared=true`;
+    const meta = classifyEvent(ev.title, ev.description, location, hostLabel, sourceName);
+    const dateInfo = parseEventDate(ev.scheduledAt, ev.title);
+
+    return {
+      id: `onetable_${ev.uuid}`,
+      title: ev.title.trim(),
+      url: canonicalUrl,
+      platform: 'ONETABLE',
+      itemType: 'EVENT',
+      eventDate: dateInfo.date ? dateInfo.date.toISOString() : null,
+      eventDateStr: ev.scheduledAt || dateInfo.dateStr || null,
+      eventEndDate: ev.endsAt ? new Date(ev.endsAt).toISOString() : null,
+      description: ev.description || null,
+      imageUrl: ev.cover?.mediumUrl || ev.cover?.originalUrl || null,
+      location,
+      hostName: hostLabel,
+      rsvpCount: null,
+      isPinned: campaign.toLowerCase().includes('mem global'),
+      sourceName,
+      sourceUrl: url,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      organization: meta.organization,
+      orgGroup: meta.orgGroup,
+      neighborhood: meta.neighborhood,
+      categories: meta.categories,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function scrapeOneTableChicago(url: string, sourceName: string): Promise<CommunityEvent[]> {
+  try {
+    const now = new Date();
+    const dateFrom = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const dateTo = new Date(now.getTime() + 75 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const query = `query($areaUrl: String, $dateFrom: ISO8601Date, $dateTo: ISO8601Date) {
+      events(perPage: 100, offset: 0, areaUrl: $areaUrl, dateFrom: $dateFrom, dateTo: $dateTo) {
+        events {
+          id uuid title scheduledAt endsAt description virtual neighborhood eventType
+          cover { mediumUrl originalUrl }
+          partnershipCampaign { id slug campaignName }
+          eventHosts { nodes { profile { firstName lastName bio } } }
+        }
+      }
+    }`;
+    const res = await fetch('https://app-prod.internal.onetable.org/graphql', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ query, variables: { areaUrl: 'chicago', dateFrom, dateTo } }),
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!res.ok) return [];
+    const json: any = await res.json();
+    const rawEvents = json?.data?.events?.events || [];
+    const out: CommunityEvent[] = [];
+    for (const ev of rawEvents) {
+      const campaign = (ev.partnershipCampaign?.campaignName || '').trim();
+      const isCommunity = campaign.length > 0 || (ev.eventType && ev.eventType !== 'PRIVATE');
+      if (!isCommunity || !ev.title) continue;
+      const hosts = (ev.eventHosts?.nodes || [])
+        .map((n: any) => [n?.profile?.firstName, n?.profile?.lastName].filter(Boolean).join(' ').trim())
+        .filter(Boolean)
+        .join(', ');
+      const hostLabel = campaign
+        ? hosts
+          ? `${hosts} (${campaign})`
+          : campaign
+        : hosts || 'OneTable Chicago';
+      const location = ev.virtual ? 'Virtual / Online' : ev.neighborhood ? `${ev.neighborhood}, Chicago, IL` : 'Chicago, IL';
+      const meta = classifyEvent(ev.title, ev.description, location, hostLabel, sourceName);
+      const dateInfo = parseEventDate(ev.scheduledAt, ev.title);
+      out.push({
+        id: `onetable_${ev.uuid}`,
+        title: ev.title.trim(),
+        url: `https://dinners.onetable.org/events/${ev.uuid}/details?shared=true`,
+        platform: 'ONETABLE',
+        itemType: 'EVENT',
+        eventDate: dateInfo.date ? dateInfo.date.toISOString() : null,
+        eventDateStr: ev.scheduledAt || dateInfo.dateStr || null,
+        eventEndDate: ev.endsAt ? new Date(ev.endsAt).toISOString() : null,
+        description: ev.description || null,
+        imageUrl: ev.cover?.mediumUrl || ev.cover?.originalUrl || null,
+        location,
+        hostName: hostLabel,
+        rsvpCount: null,
+        isPinned: campaign.toLowerCase().includes('mem global'),
+        sourceName,
+        sourceUrl: url,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        organization: meta.organization,
+        orgGroup: meta.orgGroup,
+        neighborhood: meta.neighborhood,
+        categories: meta.categories,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+// 2D. Scrape MemGlobal Moishe House / Pod calendar page
+async function scrapeMemGlobalHouse(url: string, sourceName: string): Promise<CommunityEvent[]> {
+  const decode = (s: string) =>
+    (s || '')
+      .replace(/&amp;/g, '&')
+      .replace(/&quot;/g, '"')
+      .replace(/&#0?39;|&rsquo;|&lsquo;/g, "'")
+      .replace(/&#8211;|&ndash;/g, '–')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const parseCompact = (c: string): string | null => {
+    const m = c?.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/);
+    if (!m) return null;
+    const d = new Date(m[7] ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z` : `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}-06:00`);
+    return isNaN(d.getTime()) ? null : d.toISOString();
+  };
+  try {
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36',
+        Accept: 'text/html',
+      },
+      signal: AbortSignal.timeout(6500),
+    });
+    if (!res.ok) return [];
+    const html = await res.text();
+    const blocks = [...html.matchAll(/<div[^>]*class="[^"]*event-item[^"]*"([^>]*)>([\s\S]*?)<\/div>\s*<\/div>/gi)];
+    const out: CommunityEvent[] = [];
+    for (const block of blocks) {
+      const attrs = block[1] || '';
+      const body = block[2] || '';
+      const startAttr = attrs.match(/data-start-time="([^"]+)"/i)?.[1] || '';
+      const endAttr = attrs.match(/data-end-time="([^"]+)"/i)?.[1] || '';
+      const uidAttr = attrs.match(/data-uid="([^"]+)"/i)?.[1] || '';
+      const rawTitle = body.match(/<p[^>]*class="[^"]*event-title[^"]*"[^>]*>([\s\S]*?)<\/p>/i)?.[1] || '';
+      const title = decode(rawTitle.replace(/<[^>]+>/g, ''));
+      if (!title) continue;
+      const rawTime = decode(body.match(/<p[^>]*class="[^"]*event-time[^"]*"[^>]*>([\s\S]*?)<\/p>/i)?.[1] || '');
+      const rawDay = decode(body.match(/<p[^>]*class="[^"]*event-day-date[^"]*"[^>]*>([\s\S]*?)<\/p>/i)?.[1] || '');
+      const hrefMatch = body.match(/href="([^"]+)"/i)?.[1];
+      const eventUrl = hrefMatch ? new URL(hrefMatch, url).toString() : `${url.replace(/#.*$/, '')}#${encodeURIComponent(uidAttr || title.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}`;
+      const cleanOrgName = sourceName.replace(/\s*\(MemGlobal\)\s*/i, '');
+      const meta = classifyEvent(title, cleanOrgName, null, cleanOrgName, sourceName);
+      out.push({
+        id: `memglobal_${(uidAttr || title).replace(/[^a-zA-Z0-9]/g, '').slice(0, 28)}`,
+        title,
+        url: eventUrl,
+        platform: 'MEMGLOBAL',
+        itemType: 'EVENT',
+        eventDate: parseCompact(startAttr),
+        eventDateStr: [rawDay, rawTime].filter(Boolean).join(' • ') || startAttr || null,
+        eventEndDate: parseCompact(endAttr),
+        description: `${cleanOrgName} gathering listed on MemGlobal${rawDay ? ` (${rawDay}${rawTime ? `, ${rawTime}` : ''})` : ''}.`,
+        imageUrl: null,
+        location: null,
+        hostName: cleanOrgName,
+        rsvpCount: null,
+        isPinned: false,
+        sourceName,
+        sourceUrl: url,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        organization: meta.organization,
+        orgGroup: meta.orgGroup,
+        neighborhood: meta.neighborhood,
+        categories: meta.categories,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 // 3. Scrape Linktree Profile (e.g. linktr.ee/...)
 async function scrapeLinktree(url: string, sourceName: string): Promise<CommunityEvent[]> {
   try {
@@ -361,7 +583,6 @@ async function scrapeLinktree(url: string, sourceName: string): Promise<Communit
         (urlLower.includes('instagram.com/') && !urlLower.includes('/p/')) ||
         (urlLower.includes('facebook.com/') && !urlLower.includes('/events/')) ||
         urlLower.startsWith('mailto:') ||
-        urlLower.includes('partiful.com/u/') ||
         titleLower.includes('survey') ||
         titleLower.includes('newsletter') ||
         titleLower.includes('email list') ||
@@ -372,6 +593,7 @@ async function scrapeLinktree(url: string, sourceName: string): Promise<Communit
         continue;
       }
 
+      const isPartifulProfile = urlLower.includes('partiful.com/u/');
       const isPartiful = urlLower.includes('partiful.com/e/');
       const isHeylo = urlLower.includes('heylo.com') || urlLower.includes('heylo.group');
       const isOneTable = urlLower.includes('onetable.org');
@@ -394,26 +616,42 @@ async function scrapeLinktree(url: string, sourceName: string): Promise<Communit
         titleLower.includes('rosh') ||
         titleLower.includes('passover') ||
         titleLower.includes('purim') ||
+        titleLower.includes('hanuk') ||
+        titleLower.includes('chanuk') ||
         titleLower.includes('circle') ||
         titleLower.includes('volunteering') ||
         /\b\d{1,2}\/\d{1,2}\b/.test(item.title) ||
         /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b/i.test(item.title);
 
-      if ((isPartiful || isHeylo || isOneTable || isGoogleForm || isGenericEvent) && !seen.has(item.url)) {
+      if ((isPartifulProfile || isPartiful || isHeylo || isOneTable || isGoogleForm || isGenericEvent) && !seen.has(item.url)) {
         seen.add(item.url);
         candidates.push({
           title: item.title,
           url: item.url,
-          platform: isPartiful ? 'PARTIFUL' : isHeylo ? 'HEYLO' : isOneTable ? 'ONETABLE' : isGoogleForm ? 'GOOGLE_FORMS' : 'LINKTREE',
+          platform: isPartifulProfile
+            ? 'PARTIFUL_PROFILE'
+            : isPartiful
+              ? 'PARTIFUL'
+              : isHeylo
+                ? 'HEYLO'
+                : isOneTable
+                  ? 'ONETABLE'
+                  : isGoogleForm
+                    ? 'GOOGLE_FORMS'
+                    : 'LINKTREE',
         });
       }
     }
 
-    // Limit to top 5 candidates to keep polling fast
-    const toProcess = candidates.slice(0, 5);
+    // Process up to 15 candidates (profiles, Partifuls, OneTables, etc.)
+    const toProcess = candidates.slice(0, 15);
 
-    const enriched = await Promise.all(
-      toProcess.map(async (c) => {
+    const enrichedLists = await Promise.all(
+      toProcess.map(async (c): Promise<CommunityEvent[]> => {
+        if (c.platform === 'PARTIFUL_PROFILE') {
+          return await scrapePartifulProfile(c.url, sourceName);
+        }
+
         let title = c.title;
         let eventDate: string | null = null;
         let eventDateStr: string | null = null;
@@ -437,6 +675,9 @@ async function scrapeLinktree(url: string, sourceName: string): Promise<Communit
             if (deep.hostName) hostName = deep.hostName;
             if (deep.rsvpCount) rsvpCount = deep.rsvpCount;
           }
+        } else if (c.platform === 'ONETABLE') {
+          const deep = await enrichOneTableEvent(c.url, sourceName);
+          if (deep) return [{ ...deep, sourceUrl: url }];
         } else if (c.platform === 'HEYLO' || c.url.includes('heylo.com')) {
           const deep = await enrichHeyloEvent(c.url);
           if (deep) {
@@ -463,34 +704,36 @@ async function scrapeLinktree(url: string, sourceName: string): Promise<Communit
 
         const safeId = `lt_${encodeURIComponent(c.url.split('?')[0]).replace(/[^a-zA-Z0-9]/g, '').slice(0, 36)}`;
 
-        return {
-          id: safeId,
-          title,
-          url: c.url,
-          itemType: 'EVENT' as const,
-          platform: c.platform,
-          eventDate,
-          eventDateStr,
-          eventEndDate,
-          description,
-          imageUrl,
-          location,
-          hostName,
-          rsvpCount,
-          isPinned: c.platform === 'PARTIFUL',
-          sourceName,
-          sourceUrl: url,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          organization: meta.organization,
-          orgGroup: meta.orgGroup,
-          neighborhood: meta.neighborhood,
-          categories: meta.categories,
-        };
+        return [
+          {
+            id: safeId,
+            title,
+            url: c.url,
+            itemType: 'EVENT' as const,
+            platform: c.platform,
+            eventDate,
+            eventDateStr,
+            eventEndDate,
+            description,
+            imageUrl,
+            location,
+            hostName,
+            rsvpCount,
+            isPinned: c.platform === 'PARTIFUL',
+            sourceName,
+            sourceUrl: url,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            organization: meta.organization,
+            orgGroup: meta.orgGroup,
+            neighborhood: meta.neighborhood,
+            categories: meta.categories,
+          },
+        ];
       })
     );
 
-    return enriched;
+    return enrichedLists.flat();
   } catch (err) {
     console.warn(`[Poller] Linktree scrape error:`, err);
     return [];
@@ -606,6 +849,16 @@ async function pollSingleSource(source: MonitoredSource): Promise<CommunityEvent
   if (platform === 'LINKTREE' || url.includes('linktr.ee/')) {
     return await scrapeLinktree(url, name);
   }
+  if (platform === 'MEMGLOBAL' || url.includes('memglobal.org')) {
+    return await scrapeMemGlobalHouse(url, name);
+  }
+  if (platform === 'ONETABLE' || url.includes('onetable.org')) {
+    if (/\/events\/[0-9a-f-]{36}/i.test(url)) {
+      const single = await enrichOneTableEvent(url, name);
+      return single ? [single] : [];
+    }
+    return await scrapeOneTableChicago(url, name);
+  }
   if (platform === 'CHABAD' || url.includes('chabad') || url.includes('jewishlakeview') || url.includes('articlecco_cdo')) {
     return await scrapeChabadEvent(url, name);
   }
@@ -703,12 +956,21 @@ async function pollAllActiveSources(): Promise<{ source: string; status: string;
           );
 
           if (existingIdx !== -1) {
-            // Update existing
+            // Update existing while preserving richer verified fields if upstream scrape was partial/rate-limited
+            const cur = stateEvents[existingIdx];
             stateEvents[existingIdx] = {
-              ...stateEvents[existingIdx],
+              ...cur,
               ...evt,
-              id: stateEvents[existingIdx].id,
-              createdAt: stateEvents[existingIdx].createdAt,
+              eventDate: evt.eventDate || cur.eventDate,
+              eventDateStr: evt.eventDateStr || cur.eventDateStr,
+              eventEndDate: evt.eventEndDate || cur.eventEndDate,
+              description: evt.description || cur.description,
+              imageUrl: evt.imageUrl || cur.imageUrl,
+              location: evt.location || cur.location,
+              hostName: evt.hostName || cur.hostName,
+              rsvpCount: evt.rsvpCount ?? cur.rsvpCount,
+              id: cur.id,
+              createdAt: cur.createdAt,
               updatedAt: new Date().toISOString(),
             };
           } else {
@@ -1093,8 +1355,60 @@ export default {
         return true;
       });
 
+      // De-duplicate cross-posted events (e.g. MemGlobal + Partiful or Linktree + Partiful)
+      const dedupMap = new Map<string, CommunityEvent>();
+      const dedupedFiltered: CommunityEvent[] = [];
+      for (const item of filtered) {
+        const dateKey = item.eventDate ? item.eventDate.slice(0, 10) : 'NO_DATE';
+        const titleKey = normalizeTitle(item.title || '');
+        const dedupKey = `${dateKey}::${titleKey}`;
+        const existing = dedupMap.get(dedupKey);
+        if (existing) {
+          const itemIsBetter =
+            (item.platform === 'PARTIFUL' || item.platform === 'ONETABLE') &&
+            existing.platform === 'MEMGLOBAL';
+          if (itemIsBetter) {
+            const sec = [
+              ...(existing.secondaryUrls || []),
+              { platform: existing.platform, url: existing.url, sourceName: existing.sourceName || existing.platform },
+            ];
+            const replaced: CommunityEvent = {
+              ...existing,
+              ...item,
+              description: item.description || existing.description,
+              imageUrl: item.imageUrl || existing.imageUrl,
+              location: item.location || existing.location,
+              secondaryUrls: sec,
+            };
+            dedupMap.set(dedupKey, replaced);
+            const idx = dedupedFiltered.indexOf(existing);
+            if (idx !== -1) dedupedFiltered[idx] = replaced;
+          } else {
+            if (item.url !== existing.url) {
+              existing.secondaryUrls = existing.secondaryUrls || [];
+              if (!existing.secondaryUrls.some((s) => s.url === item.url)) {
+                existing.secondaryUrls.push({
+                  platform: item.platform,
+                  url: item.url,
+                  sourceName: item.sourceName || item.platform,
+                });
+              }
+            }
+            if ((!existing.description || existing.description.length < 30) && item.description && item.description.length > 30) {
+              existing.description = item.description;
+            }
+            if (!existing.imageUrl && item.imageUrl) {
+              existing.imageUrl = item.imageUrl;
+            }
+          }
+        } else {
+          dedupMap.set(dedupKey, { ...item, secondaryUrls: item.secondaryUrls || [] });
+          dedupedFiltered.push(dedupMap.get(dedupKey)!);
+        }
+      }
+
       // Sort: confirmed future dates first ascending, null dates at the end
-      filtered.sort((a, b) => {
+      dedupedFiltered.sort((a, b) => {
         if (filter === 'past') {
           return new Date(b.eventDate!).getTime() - new Date(a.eventDate!).getTime();
         }
@@ -1121,8 +1435,8 @@ export default {
 
       return new Response(
         JSON.stringify({
-          events: filtered,
-          total: filtered.length,
+          events: dedupedFiltered,
+          total: dedupedFiltered.length,
           filter,
           availableFilters: {
             organizations: Array.from(orgSet).sort(),

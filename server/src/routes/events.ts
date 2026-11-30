@@ -132,20 +132,45 @@ export const eventRoutes: FastifyPluginAsync = async (fastify) => {
 
         if (eventMap.has(dedupKey)) {
           const existing = eventMap.get(dedupKey);
-          // Add secondary link if it's from a different platform or URL
-          if (item.url !== existing.url && !existing.secondaryUrls.some((s: any) => s.url === item.url)) {
-            existing.secondaryUrls.push({
-              platform: item.platform,
-              url: item.url,
-              sourceName: item.sourceName || item.platform,
-            });
-          }
-          // Preserve richest description and images
-          if ((!existing.description || existing.description.length < 30) && item.description && item.description.length > 30) {
-            existing.description = item.description;
-          }
-          if (!existing.imageUrl && item.imageUrl) {
-            existing.imageUrl = item.imageUrl;
+          const itemIsBetter =
+            (item.platform === 'PARTIFUL' || item.platform === 'ONETABLE') &&
+            existing.platform === 'MEMGLOBAL';
+          if (itemIsBetter) {
+            const sec = [
+              ...existing.secondaryUrls,
+              {
+                platform: existing.platform,
+                url: existing.url,
+                sourceName: existing.sourceName || existing.platform,
+              },
+            ];
+            const upgraded = {
+              ...existing,
+              ...enriched,
+              description: enriched.description || existing.description,
+              imageUrl: enriched.imageUrl || existing.imageUrl,
+              location: enriched.location || existing.location,
+              secondaryUrls: sec,
+            };
+            eventMap.set(dedupKey, upgraded);
+            const idx = dedupedEvents.indexOf(existing);
+            if (idx !== -1) dedupedEvents[idx] = upgraded;
+          } else {
+            // Add secondary link if it's from a different platform or URL
+            if (item.url !== existing.url && !existing.secondaryUrls.some((s: any) => s.url === item.url)) {
+              existing.secondaryUrls.push({
+                platform: item.platform,
+                url: item.url,
+                sourceName: item.sourceName || item.platform,
+              });
+            }
+            // Preserve richest description and images
+            if ((!existing.description || existing.description.length < 30) && item.description && item.description.length > 30) {
+              existing.description = item.description;
+            }
+            if (!existing.imageUrl && item.imageUrl) {
+              existing.imageUrl = item.imageUrl;
+            }
           }
         } else {
           eventMap.set(dedupKey, enriched);

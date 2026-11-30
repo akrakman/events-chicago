@@ -149,19 +149,8 @@ export const EventFilters: React.FC<EventFiltersProps> = ({
           })}
         </div>
 
-        {/* View Mode Toggle (Event Feed vs Monthly Calendar vs Neighborhoods Guide) */}
+        {/* View Mode Toggle (Monthly Calendar vs Event Feed vs Neighborhoods Guide) */}
         <div className="flex items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/80 rounded-xl self-start lg:self-auto flex-shrink-0 overflow-x-auto max-w-full">
-          <button
-            onClick={() => onViewModeChange('list')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
-              viewMode === 'list'
-                ? 'bg-white text-emerald-800 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <LayoutList className="w-3.5 h-3.5" />
-            <span>Event Feed</span>
-          </button>
           <button
             onClick={() => onViewModeChange('calendar')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
@@ -172,6 +161,17 @@ export const EventFilters: React.FC<EventFiltersProps> = ({
           >
             <CalendarDays className="w-3.5 h-3.5" />
             <span>Monthly Calendar</span>
+          </button>
+          <button
+            onClick={() => onViewModeChange('list')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+              viewMode === 'list'
+                ? 'bg-white text-emerald-800 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <LayoutList className="w-3.5 h-3.5" />
+            <span>Event Feed</span>
           </button>
           <button
             onClick={() => onViewModeChange('neighborhoods')}

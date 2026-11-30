@@ -34,8 +34,8 @@ export const App: React.FC = () => {
   const [sources, setSources] = useState<MonitoredSource[]>([]);
   const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
 
-  // View Mode: 'list' | 'calendar' | 'neighborhoods'
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  // View Mode: 'calendar' | 'list' | 'neighborhoods'
+  const [viewMode, setViewMode] = useState<ViewMode>('calendar');
 
   // Filters
   const [filter, setFilter] = useState<DateFilterType>('upcoming');
